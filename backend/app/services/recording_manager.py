@@ -1,9 +1,225 @@
-class recorder:
-    def start(self):
-        pass
-    def stop(self):
-        pass
-    def active(self):
-        pass
-    def list(self):
-        pass
+"""Write incoming serial lines to compatible GCGUI recording files.
+
+Recordings use the same names, headers, and line contents as the original
+Electron application so old files and the replay code keep working:
+
+* CAN/CRTD recordings are ``.crtd`` files with a ``CXXRTL`` header line.
+* CSV recordings are ``.csv`` files with a ``#`` comment header line.
+* Every received line is written exactly once, followed by ``\\n``.
+
+The manager is thread-safe because the serial reader thread calls
+``record_line`` while HTTP routes may start or stop the recording.
+"""
+
+import logging
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+
+from app.paths import RECORDINGS_DIR, safe_child
+from app.services.broadcast_manager import manager as broadcast_manager
+
+logger = logging.getLogger(__name__)
+
+FORMATS = {"can": "crtd", "csv": "csv"}
+
+
+class RecordingError(RuntimeError):
+    """Raised when a recording cannot be started."""
+
+
+def _iso_now() -> str:
+    return (
+        datetime.now(UTC)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+def _filename_now(extension: str) -> str:
+    """Match the Electron ``live-<ISO with : and . replaced>.ext`` name."""
+    stamp = _iso_now().replace(":", "-").replace(".", "-")
+    return f"live-{stamp}.{extension}"
+
+
+def make_recording_status_message(status: dict) -> dict:
+    """Build the stable ``recording_status`` message for browsers."""
+    return {"type": "recording_status", **status}
+
+
+class RecordingManager:
+    """Own the active recording file for the process."""
+
+    def __init__(self, directory: Path | None = None, on_status=None):
+        self.directory = Path(directory) if directory is not None else RECORDINGS_DIR
+        self.on_status = on_status
+        self._lock = threading.RLock()
+        self._file = None
+        self._path: Path | None = None
+        self._format: str | None = None
+        self._started_at: str | None = None
+        self._line_count = 0
+        self._last_error: str | None = None
+
+    def start(self, format: str = "can") -> dict:
+        """Start a recording, switching formats if one is already active."""
+        normalized = format.lower().strip()
+        if normalized not in FORMATS:
+            raise RecordingError(f"Unsupported recording format: {format}")
+
+        with self._lock:
+            if self.is_recording():
+                if self._format == normalized:
+                    return self.status()
+                self.stop()
+
+            self.directory.mkdir(parents=True, exist_ok=True)
+            extension = FORMATS[normalized]
+            path = self.directory / _filename_now(extension)
+            started_at = _iso_now()
+            header = (
+                f"# gcgui csv live capture {started_at}\n"
+                if normalized == "csv"
+                else f"CXXRTL gcgui live capture {started_at}\n"
+            )
+
+            try:
+                file = path.open("w", encoding="utf-8", newline="\n")
+                file.write(header)
+                file.flush()
+            except OSError as error:
+                self._last_error = str(error)
+                logger.error("Could not start recording %s: %s", path, error)
+                raise RecordingError(f"Could not start recording: {error}") from error
+
+            self._file = file
+            self._path = path
+            self._format = normalized
+            self._started_at = started_at
+            self._line_count = 0
+            self._last_error = None
+            logger.info("Recording to %s", path)
+            status = self.status()
+            self._notify(status)
+            return status
+
+    def stop(self) -> dict:
+        """Stop the active recording and close its file."""
+        with self._lock:
+            was_recording = self._file is not None
+            path = self._path
+            self._close_locked()
+            if was_recording and path is not None:
+                logger.info("Stopped recording %s", path)
+            status = self.status()
+            if was_recording:
+                self._notify(status)
+            return status
+
+    def is_recording(self) -> bool:
+        with self._lock:
+            return self._file is not None and not self._file.closed
+
+    def record_line(self, line: str) -> bool:
+        """Append one line to the active recording.
+
+        Returns ``True`` when the line was written. A write failure stops the
+        recording and is reported through the status callback instead of
+        crashing the serial reader.
+        """
+        with self._lock:
+            if self._file is None:
+                return False
+
+            frame = line.rstrip("\r\n")
+            if not frame:
+                return False
+
+            try:
+                self._file.write(f"{frame}\n")
+                self._file.flush()
+            except OSError as error:
+                self._last_error = str(error)
+                logger.error("Could not write to recording: %s", error)
+                self._close_locked()
+                self._notify(self.status())
+                return False
+
+            self._line_count += 1
+            return True
+
+    def status(self) -> dict:
+        """Return the current recording state as a plain dictionary."""
+        with self._lock:
+            return {
+                "active": self._file is not None and not self._file.closed,
+                "filename": self._path.name if self._path is not None else None,
+                "format": self._format,
+                "started_at": self._started_at,
+                "line_count": self._line_count,
+                "error": self._last_error,
+            }
+
+    def list_recordings(self) -> list[dict]:
+        """List recordings in the data directory, newest first."""
+        if not self.directory.exists():
+            return []
+
+        recordings = []
+        for path in self.directory.iterdir():
+            if not path.is_file() or path.suffix.lower() not in {".crtd", ".csv"}:
+                continue
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            recordings.append(
+                {
+                    "filename": path.name,
+                    "format": "csv" if path.suffix.lower() == ".csv" else "can",
+                    "size": stat.st_size,
+                    "modified": datetime.fromtimestamp(
+                        stat.st_mtime, tz=UTC
+                    ).isoformat().replace("+00:00", "Z"),
+                }
+            )
+
+        recordings.sort(key=lambda item: item["modified"], reverse=True)
+        return recordings
+
+    def resolve(self, filename: str) -> Path:
+        """Return a safe path to a recording in this manager's directory."""
+        path = safe_child(self.directory, filename, {".crtd", ".csv"})
+        if not path.is_file():
+            raise FileNotFoundError(filename)
+        return path
+
+    def _close_locked(self) -> None:
+        file = self._file
+        self._file = None
+        self._path = None
+        self._format = None
+        self._started_at = None
+        self._line_count = 0
+        if file is not None:
+            try:
+                file.close()
+            except OSError as error:
+                self._last_error = str(error)
+                logger.error("Could not close recording: %s", error)
+
+    def _notify(self, status: dict) -> None:
+        callback = self.on_status
+        if callback is None:
+            return
+        try:
+            callback(status)
+        except Exception:
+            logger.exception("Unhandled error while publishing recording status")
+
+
+def _broadcast_recording_status(status: dict) -> None:
+    broadcast_manager.broadcast(make_recording_status_message(status))
+
+
+recording_manager = RecordingManager(on_status=_broadcast_recording_status)

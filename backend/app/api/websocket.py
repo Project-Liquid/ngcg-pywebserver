@@ -4,6 +4,11 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.api.routes.serial import serial_status_message
 from app.services.broadcast_manager import manager
+from app.services.recording_manager import (
+    make_recording_status_message,
+    recording_manager,
+)
+from app.services.replay_manager import make_replay_status_message, replay_manager
 
 router = APIRouter()
 
@@ -17,6 +22,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         {"type": "hello", "message": "WebSocket connected"}, websocket
     )
     await manager.send_personal(serial_status_message(), websocket)
+    await manager.send_personal(
+        make_recording_status_message(recording_manager.status()), websocket
+    )
+    await manager.send_personal(
+        make_replay_status_message(replay_manager.status()), websocket
+    )
     try:
         while True:
             message = await websocket.receive_text()

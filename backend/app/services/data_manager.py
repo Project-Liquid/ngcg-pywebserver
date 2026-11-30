@@ -3,6 +3,7 @@
 from datetime import UTC, datetime
 
 from app.services.broadcast_manager import manager as broadcast_manager
+from app.services.recording_manager import recording_manager
 
 
 def make_serial_data_message(
@@ -90,4 +91,7 @@ class DataManager:
 
 # The running server uses one data manager so recording and every browser see
 # the same serial stream.
-data_manager = DataManager(broadcast_manager=broadcast_manager)
+data_manager = DataManager(
+    recording_manager=recording_manager,
+    broadcast_manager=broadcast_manager,
+)
