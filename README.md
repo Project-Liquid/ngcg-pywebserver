@@ -9,8 +9,9 @@ the server computer touches the hardware.
 
 > **Status:** The core workflow works end to end: connect to a serial port,
 > read lines, record them, load a recording, replay it, and display the data in
-> a browser. The original dashboard widgets and layout editor are not fully
-> migrated yet. See [What works](#what-works) and [`TODO.md`](TODO.md).
+> a browser. The send widgets and browser-side CAN/CSV parsers have been
+> migrated; the original widget grid and layout editor are still pending. See
+> [What works](#what-works) and [`TODO.md`](TODO.md).
 
 ## What works
 
@@ -24,12 +25,16 @@ the server computer touches the hardware.
 - Dashboard configuration storage under `data/configurations/`.
 - A React dashboard with server status, serial controls, recording controls,
   replay controls, and a raw serial feed.
+- Migrated Send, Key Send, and Key Button widgets that write through the
+  server instead of Electron.
+- Browser-side CAN/CRTD and CSV parsers fed by live and replayed WebSocket
+  data, with a small parsed-data preview on the main page.
 - Optional single-server deployment: FastAPI serves the built React app.
 
 ## Not migrated yet
 
 - The full original dashboard (widget grid, palette, layout editor).
-- Number, bitfield, plot, browser, radio, and send widgets from the old app.
+- Number, bitfield, plot, browser, and radio widgets from the old app.
 - Loading/saving dashboard layouts from the browser UI.
 - Authentication or read-only viewer accounts.
 - Real-hardware testing across adapters and a multi-browser soak test.
@@ -232,9 +237,11 @@ project-root/
 │       ├── routes/             # serial, recording, replay, config
 │       └── websocket.py
 ├── frontend/src/
-│   ├── components/             # dashboard panels and raw serial feed
+│   ├── components/             # control panels, raw feed, migrated widgets
+│   │   └── parsers/            # browser-side CAN/CRTD and CSV parsers
+│   ├── hooks/                  # shared React hooks
 │   ├── services/               # HTTP and WebSocket clients
-│   └── utils/
+│   └── utils/                  # formatting and serial helpers
 ├── data/                       # runtime recordings and configurations
 ├── tests/
 ├── docs/PROTOCOL.md
@@ -278,8 +285,11 @@ recording format against the examples above.
   replay timing behavior, and the existing CRTD/CSV data formats.
 - **Replaced:** Electron IPC, the Electron serial stack, filesystem recording,
   and replay with FastAPI services and routes.
-- **Pending:** the original React widget grid and layout editor, which still
-  live in `src/` as a reference.
+- **Migrated:** Send, Key Send, Key Button, and the CAN/CSV parser providers.
+  They now use `api.serial.send`, `useSerialConnection`, and the shared
+  WebSocket client instead of `window.electronAPI`.
+- **Pending:** the original React widget grid, remaining visual widgets, and
+  layout editor, which still live in `src/` as a reference.
 
 See [`TODO.md`](TODO.md) for the detailed build plan and remaining work.
 

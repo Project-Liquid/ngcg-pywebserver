@@ -2,15 +2,99 @@
 
 This is the working plan for rebuilding **GCGUI as a web application**.
 
-The goal is to keep the useful parts of the existing GCGUI project, replace its Electron desktop-only backend with a Python server, and let other devices connect through Wi-Fi, a LAN, or a phone hotspot.
+The goal is to keep the useful parts of the existing GCGUI project, replace
+its Electron desktop-only backend with a Python server, and let other devices
+connect through Wi-Fi, a LAN, or a phone hotspot.
 
-You do **not** need to understand every item before starting. Work from top to bottom. Each task explains what it means, why it exists, and what “done” looks like.
+You do **not** need to understand every item before starting. Work from top to
+bottom. Each task explains what it means, why it exists, and what “done” looks
+like.
+
+## Start here (no experience needed)
+
+This section is for someone who knows a little Python but has not run a web
+project before. Follow it slowly; nothing here is a race.
+
+### What the words mean
+
+| Word | Plain meaning |
+|---|---|
+| **Terminal** | The black or white text window where you type commands. |
+| **Command** | A line of text you paste into the terminal and run with Enter. |
+| **Repository** | This project folder on your computer. |
+| **Backend** | The Python program that talks to the serial device. |
+| **Frontend** | The web page you open in a browser. |
+| **Server** | The backend running and waiting for browser requests. |
+| **Serial port** | The cable connection to the Arduino/CAN device. |
+| **Endpoint** | A URL the server answers, such as `/api/health`. |
+| **WebSocket** | A live connection that lets the server push new lines to the page. |
+| **Recording** | A saved file of incoming serial lines. |
+| **Replay** | Playing a recording back through the same live data path. |
+| **Test** | An automatic check that the code still behaves correctly. |
+
+### One-time setup
+
+Open a terminal in this project folder. Run these commands one at a time and
+wait for each one to finish:
+
+```bash
+uv sync
+pnpm -C frontend install
+```
+
+If `uv` or `pnpm` is missing, install them first (links are at the bottom of
+this file). You do not need to install anything else.
+
+### Start the app
+
+Run this command:
+
+```bash
+pnpm -C frontend build
+uv run uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+```
+
+Leave that terminal open. It is running the server. Now open a browser and go
+to:
+
+```text
+http://127.0.0.1:8000
+```
+
+You should see the “GCGUI Web” page with server-status cards. If you do, the
+setup works. To stop the server, click the terminal and press `Ctrl+C`.
+
+### Check your work after code changes
+
+Run these four commands from the project folder:
+
+```bash
+uv run pytest -q
+uv run ruff check .
+pnpm -C frontend lint
+pnpm -C frontend build
+```
+
+All four should finish without errors. Warnings are okay while we migrate old
+widget code, but errors are not.
+
+### How to read this file
+
+- `[x]` means the task is finished.
+- `[ ]` means the task is still waiting.
+- “Done when” tells you exactly what to check before marking a box.
+- If a section feels confusing, read the table above again. You do not need to
+  understand the whole project before doing one small task.
 
 ## Current status (2026-11-30)
 
 The first milestone is implemented, and the live → record → replay workflow
 works in code, automated tests, and a local smoke test. Real hardware and
 multi-browser testing are still required.
+
+The previous migration step is also finished: the Send, Key Send, and Key
+Button widgets now call the Python server instead of Electron, and the CAN/CSV
+parsers now read live/replayed lines from the shared WebSocket.
 
 **Working now**
 
@@ -21,14 +105,19 @@ multi-browser testing are still required.
 - CRTD/CSV parsers, `ReplayManager`, and replay routes.
 - `ConfigStore` and `/api/config` routes.
 - React dashboard with serial, recording, replay, and raw serial panels.
-- 110 backend tests, ruff, frontend lint/build, and a WebSocket replay smoke test.
+- Migrated Send, Key Send, and Key Button widgets backed by `api.serial.send`.
+- Browser-side CAN/CRTD and CSV parsers fed by the WebSocket, plus a small
+  parsed-data preview on the main page.
+- 118 backend tests, ruff, frontend lint/build, and a WebSocket replay smoke
+  test.
 
 **Next up**
 
 1. Plug in a real serial device and run the checklist in section 10.1.
 2. Open two browsers and verify section 10.2.
-3. Migrate the original dashboard widgets and layout editor (5.1, 5.2).
-4. Add a configuration UI so layouts can be loaded and saved in the browser.
+3. Finish moving the remaining visual widgets and the layout editor (5.1, 5.2).
+4. Add a configuration UI so layouts can be loaded and saved in the browser
+   (9.1).
 5. Add authentication and access control before using it on a shared network
    (11.4).
 
@@ -222,80 +311,115 @@ The browser may also send commands over the socket, but use HTTP POST routes for
 
 ### [ ] 5.1 Bring over the existing frontend
 
-The existing GCGUI uses React and Vite. The new application can still use React and Vite; Electron is not required for those.
+The existing GCGUI uses React and Vite. The new application can still use
+React and Vite; Electron is not required for those.
 
-Copy the relevant frontend source from the original project into the new `frontend/` directory. Do this carefully rather than copying the old Electron folder into the frontend.
+The old source lives in the root `src/` folder. It is a **reference copy**, not
+part of the running app. The running app lives in `frontend/src/`.
 
-Likely candidates to preserve:
+**Already copied and working**
 
-- `src/components/` — dashboard widgets and UI components.
-- `src/components/parsers/` — existing CAN and CSV processing components.
-- `src/utils/` — math, formatting, parsing, and helper functions.
-- `src/App.css` and `src/index.css` — styling.
-- `src/assets/examples/` — example dashboard configurations and example data.
+- Send, Key Send, and Key Button widgets.
+- The CAN/CRTD and CSV parser providers.
+- `serialSend.js` (the small helper the send widgets use).
+- A `useSerialConnection` hook that tells widgets whether the port is open.
 
-Do not blindly copy files that only exist to support Electron. Check imports after copying.
-
-### [ ] 5.2 Keep the widgets whenever possible
-
-The existing widgets are mostly frontend code. They should not need to know how the serial cable works.
-
-Review and preserve these components where possible:
+**Still to copy**
 
 - `NumberWidget.jsx`
 - `BitfieldWidget.jsx`
 - `DischargeCalcWidget.jsx`
 - `LinePlotWidget.jsx`
 - `FullHistoryGraph.jsx`
-- `RawSerialWidget.jsx`
-- `BrowserWidget.jsx`
-- `RadioWidget.jsx`
-- `SendWidget.jsx`
-- `KeySendWidget.jsx`
-- `KeyButtonWidget.jsx`
-- `Palette.jsx`
-- `Editor.jsx`
-- `ControlBar.jsx` (may need changes because it controls serial/recording/replay)
+- `BrowserWidget.jsx` (and its CSS file)
+- `RadioWidget.jsx` (and its CSS file)
+- `CsvAliasEditor.jsx`, `FormulaPreview.jsx`, `Palette.jsx`, `Editor.jsx`
+- The math helpers those widgets need from `src/utils/`
+- The dashboard stylesheet (`src/App.css`) if you build the full grid
+- The example dashboard files in `src/assets/examples/`
 
-The goal is to change where the data comes from, not redesign every widget.
+Do **not** copy the old `App.jsx`, `ControlBar.jsx`, or `electron/` files
+without changing them. They still expect Electron and a desktop window.
 
-### [ ] 5.3 Replace `window.electronAPI`
+**How to move one widget (repeat until the list is empty)**
 
-The original `electron/preload.js` creates `window.electronAPI` and provides functions such as:
+1. Copy one file from `src/components/` to `frontend/src/components/`.
+2. Open the new copy and look for `window.electronAPI`. If you see it, stop and
+   replace it using the patterns in section 5.3.
+3. If the file imports `../App.css`, change that import to the stylesheet you
+   decide to use in `frontend/src/` (for now, keep widget-specific CSS files).
+4. Add the widget to the `widget-dock` section in `frontend/src/App.tsx` so you
+   can see it in the browser.
+5. Run `pnpm -C frontend lint` and `pnpm -C frontend build`. Fix errors before
+   moving on.
+6. Open the page, connect a device (or replay a file), and confirm the widget
+   updates.
 
-- `getSerialPorts`
-- `connectSerialPort`
-- `disconnectSerialPort`
-- `startLiveRecording`
-- `stopLiveRecording`
-- `onSerialData`
-- `onSerialConnectionStatus`
-- `loadCRTDFile`
-- `startReplay`
-- `pauseReplay`
-- `stopReplay`
-- `getReplayStatus`
-- `seekReplay`
-- `injectSerialData`
-- `sendSerialData`
-- `onReplayStatus`
+**Done when:** Every widget you want to keep lives in `frontend/src/`, has no
+`window.electronAPI` calls, and appears on the page.
 
-That bridge will not exist in a normal browser.
+### [ ] 5.2 Keep the widgets whenever possible
 
-Create frontend service files instead:
+The existing widgets are mostly frontend code. They should not need to know
+how the serial cable works. Our job is to change where the data comes from,
+not redesign every widget.
+
+Migration checklist:
+
+- [x] `SendWidget.jsx`
+- [x] `KeySendWidget.jsx`
+- [x] `KeyButtonWidget.jsx`
+- [x] `RawSerialWidget` (the new TypeScript version in `frontend/src/`)
+- [ ] `NumberWidget.jsx`
+- [ ] `BitfieldWidget.jsx`
+- [ ] `DischargeCalcWidget.jsx`
+- [ ] `LinePlotWidget.jsx`
+- [ ] `FullHistoryGraph.jsx`
+- [ ] `BrowserWidget.jsx`
+- [ ] `RadioWidget.jsx`
+- [ ] `Palette.jsx`
+- [ ] `Editor.jsx`
+- [ ] `ControlBar.jsx` (probably replace it with the existing Serial,
+      Recording, and Replay panels instead of copying it)
+
+The three send widgets and the raw serial feed are already visible on the main
+page. The remaining widgets need the layout editor and stylesheet work from
+5.1, so they are safe to do one at a time.
+
+**Done when:** The useful widgets from the old app are visible and update from
+live or replayed data.
+
+### [x] 5.3 Replace `window.electronAPI`
+
+The original `electron/preload.js` created `window.electronAPI` with functions
+such as `getSerialPorts`, `connectSerialPort`, `onSerialData`,
+`sendSerialData`, and `onReplayStatus`. That bridge does not exist in a normal
+browser, so the web version uses two new service files:
 
 ```text
 frontend/src/services/
-    api.ts
-    websocket.ts
+    api.ts        # HTTP requests to FastAPI
+    websocket.ts  # live /ws connection
 ```
 
-- `api.ts` makes HTTP requests to FastAPI.
-- `websocket.ts` connects to `/ws` and distributes incoming messages to React.
+The migrated pieces now use:
 
-Then update components that call `window.electronAPI` to use these services or React hooks that wrap them.
+| Old Electron call | New browser replacement |
+|---|---|
+| `getSerialPorts` | `api.serial.getPorts()` |
+| `connectSerialPort` | `api.serial.connect(...)` |
+| `disconnectSerialPort` | `api.serial.disconnect()` |
+| `sendSerialData` | `api.serial.send(...)` |
+| `onSerialData` | `websocket.onSerialData(...)` |
+| `onSerialConnectionStatus` | `websocket.onSerialStatus(...)` or `useSerialConnection()` |
+| `onReplayStatus` | `websocket.onReplayStatus(...)` |
+| `startLiveRecording` / `stopLiveRecording` | `api.recording.start(...)` / `api.recording.stop()` |
 
-**Done when:** The frontend no longer requires `window.electronAPI` to load and can show server connection status.
+The old copies still in root `src/` are only there as a reference. The running
+frontend no longer loads `window.electronAPI`.
+
+**Done when:** The frontend loads without Electron and shows server connection
+status. ✅ This is now true.
 
 ---
 
@@ -303,19 +427,23 @@ Then update components that call `window.electronAPI` to use these services or R
 
 The old project already has useful JavaScript parsing code. Do not rewrite it just because the backend is changing languages.
 
-### [ ] 6.1 Start by preserving the JavaScript parsers
+### [x] 6.1 Start by preserving the JavaScript parsers
 
-Initial recommendation: let Python read the serial lines and broadcast them; let the existing React/JavaScript parsing code interpret them.
+Done. Python reads the serial lines and broadcasts them; the browser-side
+JavaScript parsers interpret them for the widgets.
 
-Relevant existing files include:
+The migrated files are:
 
-- `src/components/parsers/canproc.jsx`
-- `src/components/parsers/csvproc.jsx`
-- `src/utils/crtdParser.js`
-- `src/utils/csvLogParser.js`
-- `src/utils/csvAliases.js`
+- `frontend/src/components/parsers/canproc.jsx`
+- `frontend/src/components/parsers/csvproc.jsx`
 
-This is the lower-risk path because it avoids changing parser behavior and frontend expectations all at once.
+Their data listeners now use `websocket.onSerialData(...)` and
+`websocket.onSerialStatus(...)` instead of `window.electronAPI`. Both live
+serial lines and server-side replay lines arrive through the same WebSocket
+message, so the parsers do not need two code paths.
+
+The small “Parsed data” card on the main page uses both parsers. If it shows
+values while you replay a recording, the parser migration is working.
 
 ### [x] 6.2 Add Python parsers only if there is a reason
 
@@ -448,11 +576,35 @@ Suggested routes:
 
 ### [ ] 9.1 Preserve the existing configuration format
 
-The original project has example JSON dashboard configurations under `src/assets/examples/`.
+A **dashboard configuration** is a JSON file that remembers which widgets are
+on the page, where they sit, and how big they are. It does not contain serial
+data; it only describes the layout.
 
-Copy those examples and inspect `src/utils/config.js` and `src/App.jsx` to understand the configuration structure.
+The old examples are in `src/assets/examples/` (`simple_pitwall.json`,
+`test-config.json`, and others). The server already saves new files under
+`data/configurations/`.
 
-The first goal is to keep old dashboard JSON files loading in the new frontend.
+**What to build**
+
+1. Copy one old example into `data/configurations/` and confirm the server can
+   list it with `GET /api/config`.
+2. Look at `src/utils/config.js` to see the shape: `version`, `shapes`, and
+   `view` (`panX`, `panY`, `zoom`).
+3. Add a small configuration panel to the browser. It needs:
+   - a list of saved configurations,
+   - a “Save layout” button with a name box,
+   - a “Load layout” button,
+   - a “Delete” button with a confirmation.
+4. When saving or loading, call the existing `/api/config` routes. Do not let
+   the browser send a filesystem path.
+5. Keep the old JSON field names so old files still load.
+
+**Beginner tip:** use <http://127.0.0.1:8000/docs> to try `GET /api/config`
+and `POST /api/config` by hand before writing any React code. The docs page
+has a “Try it out” button for each route.
+
+**Done when:** An existing example layout can be loaded, edited, saved, and
+loaded again from the browser.
 
 ### [x] 9.2 Decide where configurations live
 
@@ -480,31 +632,55 @@ Validate configuration JSON before saving it. Do not allow a submitted file name
 
 ### [ ] 10.1 Make a complete local test
 
-Before trying Wi-Fi, make sure the app works on the same computer.
+Before trying Wi-Fi, make sure the app works on the same computer. This test
+does not need a second device, but it does need either a serial device or a
+saved recording.
 
-Test this sequence:
+**If you have a serial device**
 
-1. Start the Python server.
-2. Open the frontend.
-3. Connect a serial device.
-4. Confirm that raw serial data appears.
-5. Start a recording.
-6. Stop the recording.
-7. Load the recording.
-8. Replay it.
-9. Confirm the widgets update.
+1. Plug the device into the server computer.
+2. Start the server using the commands in “Start here”.
+3. Open <http://127.0.0.1:8000>.
+4. In the **Serial port** panel, pick the port and baud rate, then click
+   **Connect**.
+5. Watch the **Raw Serial Data** box. New lines should appear.
+6. Type a short message in the **Send** box and press Enter. The device should
+   receive it. Other browsers should show any reply in the raw feed.
+7. In the **Recording** panel, choose CAN or CSV and click **Start**.
+8. Wait a few seconds, then click **Stop**.
+9. Find the new file in the list and click **Download** if you want to inspect
+   it.
+10. In the **Replay** panel, choose that file, click **Load**, then **Play**.
+11. The **Raw Serial Data** box and the **Parsed data** box should update even
+    though the replay is not using the physical cable.
+
+**If you do not have a serial device**
+
+1. Put a sample `.crtd` or `.csv` file in `data/recordings/` (or record one
+   earlier from a device).
+2. Start the server and open the page.
+3. Use the **Replay** panel to load and play that file.
+4. Confirm the raw feed and parsed-data preview update.
+
+**Done when:** Every step above either works or has a clear error message that
+tells you what to fix.
 
 ### [ ] 10.2 Test more than one browser
 
-Open the same web application in two browser windows.
+Open the same web application in two browser windows (they can be on the same
+computer). Start one recording, then check each box:
 
-- [ ] Both can see the same serial data.
-- [ ] Disconnecting one browser does not stop the server.
-- [ ] Disconnecting one browser does not stop recording.
-- [ ] A slow or closed browser does not block the other browser.
+- [ ] Both windows show the same raw serial lines.
+- [ ] Closing one window does not stop the server or recording.
+- [ ] A slow or closed window does not block the other window.
 - [ ] The server still has only one physical serial connection.
+- [ ] Starting replay in one window updates the other window too.
 
-Decide whether all users can control the hardware or whether only an administrator can connect/disconnect/send. This matters before using it on a shared network.
+Then decide who is allowed to control hardware. This matters before letting
+other people connect.
+
+**Done when:** Two browsers can watch the same session without interfering
+with each other.
 
 ---
 
@@ -546,16 +722,30 @@ Do not turn off the firewall entirely just to make the app work.
 
 ### [ ] 11.4 Add access control before sharing
 
-This application can send commands to physical hardware. Before letting other people connect:
+**Access control** means deciding who can look and who can change things. This
+application can send commands to physical hardware, so do not skip this step
+before letting other people connect.
 
-- Add authentication or a simple access code.
-- Restrict who can connect/disconnect the serial device.
-- Restrict who can send serial data.
-- Validate all commands and file names.
-- Avoid exposing the server directly to the public internet.
-- Consider read-only access for viewers.
+A safe first version:
 
-**Done when:** A phone connected to the same Wi-Fi or hotspot can open the app, view data, and only perform actions it is authorized to perform.
+1. Give the server one shared password or access code (an environment variable
+   such as `GCGUI_ACCESS_CODE` is enough for a first pass).
+2. Add a simple login box in the browser. Store the code in memory, not in the
+   URL.
+3. Protect every route that changes something:
+   - connect/disconnect serial,
+   - send data,
+   - start/stop recording,
+   - replay controls,
+   - save/delete configurations.
+4. Leave read-only routes open only if you are comfortable with everyone on
+   the network seeing the data.
+5. Test from a second browser: a viewer should be able to watch but not send.
+6. Avoid exposing the server directly to the public internet. Use the local
+   Wi-Fi or hotspot only.
+
+**Done when:** A phone connected to the same Wi-Fi or hotspot can open the app,
+view data, and only perform actions it is allowed to perform.
 
 ---
 
@@ -596,11 +786,12 @@ Do not worry about a one-click installer until the app itself works.
 
 ---
 
-## 13. Suggested first milestone
+## 13. Suggested milestones
 
-Do **not** try to complete all sections at once.
+Do **not** try to complete all sections at once. Finish one milestone, test it,
+then start the next one.
 
-The first milestone is deliberately small:
+### Milestone 1 — the first connection
 
 - [x] FastAPI server starts.
 - [x] `/api/health` works.
@@ -610,9 +801,28 @@ The first milestone is deliberately small:
 - [x] One browser connects to `/ws`.
 - [x] Browser displays incoming raw serial lines.
 
-Once that works, you have proven the most important new idea: **Python can read the hardware and send its data to a web browser over the network.**
+Once that works, you have proven the most important new idea: **Python can
+read the hardware and send its data to a web browser over the network.**
 
-Then add recording, replay, parsers, and the full dashboard.
+### Milestone 2 — record and replay
+
+- [x] Save incoming lines on the server.
+- [x] List and download recordings from the browser.
+- [x] Load a recording and replay it.
+- [x] Update browsers while replaying.
+
+### Milestone 3 — bring the old widgets back
+
+- [x] Send, Key Send, and Key Button widgets.
+- [x] CAN/CRTD and CSV parsers running in the browser.
+- [ ] Number, bitfield, plot, browser, and radio widgets.
+- [ ] The layout editor, palette, and saved dashboard configurations.
+
+### Milestone 4 — share it safely
+
+- [ ] Test with real hardware and two browsers.
+- [ ] Use it over Wi-Fi or a phone hotspot.
+- [ ] Add a login/access code and read-only viewers.
 
 ---
 
