@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import RawSerialWidget from './components/RawSerialWidget'
-import { ApiError, api } from './services/api'
+import RecordingPanel from './components/RecordingPanel'
+import ReplayPanel from './components/ReplayPanel'
+import SerialPanel from './components/SerialPanel'
+import { api } from './services/api'
+import { errorMessage } from './services/errors'
 import { websocket, type WebSocketState } from './services/websocket'
 import './App.css'
 
 type HealthState = 'checking' | 'online' | 'offline'
 type SerialState = 'checking' | 'connected' | 'disconnected' | 'unknown'
-
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message
-  if (error instanceof Error) return error.message
-  return String(error)
-}
 
 interface StatusCardProps {
   title: string
@@ -44,7 +42,7 @@ function App() {
   const refresh = useCallback(async () => {
     const [healthResult, serialResult] = await Promise.allSettled([
       api.getHealth(),
-      api.serial.getStatus(),
+      api.serial.getInfo(),
     ])
 
     if (healthResult.status === 'fulfilled') {
@@ -60,11 +58,12 @@ function App() {
     }
 
     if (serialResult.status === 'fulfilled') {
-      setSerial(serialResult.value ? 'connected' : 'disconnected')
+      const info = serialResult.value
+      setSerial(info.connected ? 'connected' : 'disconnected')
       setSerialDetail(
-        serialResult.value
-          ? 'A serial port is open'
-          : 'No serial port is open',
+        info.connected
+          ? `Open on ${info.port ?? 'a serial port'} at ${info.baud_rate} baud`
+          : (info.error ?? 'No serial port is open'),
       )
     } else {
       setSerial('unknown')
@@ -162,6 +161,16 @@ function App() {
           value={serialLabel}
           detail={serialDetail}
         />
+      </section>
+
+      <section className="workspace" aria-label="Controls">
+        <div className="workspace-column">
+          <SerialPanel />
+          <RecordingPanel />
+        </div>
+        <div className="workspace-column">
+          <ReplayPanel />
+        </div>
       </section>
 
       <section className="monitor" aria-label="Raw serial data">

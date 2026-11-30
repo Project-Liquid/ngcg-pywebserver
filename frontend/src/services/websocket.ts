@@ -23,6 +23,39 @@ export interface SerialDataMessage {
   data: string
 }
 
+export interface SerialStatusMessage {
+  type: 'serial_status'
+  connected: boolean
+  port?: string | null
+  baud_rate?: number
+  error?: string | null
+}
+
+export interface RecordingStatusMessage {
+  type: 'recording_status'
+  active: boolean
+  filename?: string | null
+  format?: string | null
+  started_at?: string | null
+  line_count?: number
+  error?: string | null
+}
+
+export interface ReplayStatusMessage {
+  type: 'replay_status'
+  loaded: boolean
+  filename?: string | null
+  format?: string | null
+  is_playing: boolean
+  current_index: number
+  total_messages: number
+  playback_speed: number
+  completed: boolean
+  duration?: number
+  current_time?: number
+  error?: string | null
+}
+
 export interface UnknownMessage {
   type: string
   [key: string]: unknown
@@ -32,6 +65,9 @@ export type ServerMessage =
   | HelloMessage
   | PongMessage
   | SerialDataMessage
+  | SerialStatusMessage
+  | RecordingStatusMessage
+  | ReplayStatusMessage
   | UnknownMessage
 
 type Listener<T> = (value: T) => void
@@ -66,6 +102,13 @@ export class WebSocketClient {
 
   private readonly messageListeners = new Set<Listener<ServerMessage>>()
   private readonly serialDataListeners = new Set<Listener<SerialDataMessage>>()
+  private readonly serialStatusListeners = new Set<
+    Listener<SerialStatusMessage>
+  >()
+  private readonly recordingStatusListeners = new Set<
+    Listener<RecordingStatusMessage>
+  >()
+  private readonly replayStatusListeners = new Set<Listener<ReplayStatusMessage>>()
   private readonly stateListeners = new Set<Listener<WebSocketState>>()
 
   get state(): WebSocketState {
@@ -164,6 +207,27 @@ export class WebSocketClient {
     }
   }
 
+  onSerialStatus(listener: Listener<SerialStatusMessage>): () => void {
+    this.serialStatusListeners.add(listener)
+    return () => {
+      this.serialStatusListeners.delete(listener)
+    }
+  }
+
+  onRecordingStatus(listener: Listener<RecordingStatusMessage>): () => void {
+    this.recordingStatusListeners.add(listener)
+    return () => {
+      this.recordingStatusListeners.delete(listener)
+    }
+  }
+
+  onReplayStatus(listener: Listener<ReplayStatusMessage>): () => void {
+    this.replayStatusListeners.add(listener)
+    return () => {
+      this.replayStatusListeners.delete(listener)
+    }
+  }
+
   onStateChange(listener: Listener<WebSocketState>): () => void {
     this.stateListeners.add(listener)
     listener(this.currentState)
@@ -204,6 +268,21 @@ export class WebSocketClient {
         for (const listener of this.serialDataListeners) {
           listener(message)
         }
+      }
+    } else if (parsed.type === 'serial_status') {
+      const message = parsed as SerialStatusMessage
+      for (const listener of this.serialStatusListeners) {
+        listener(message)
+      }
+    } else if (parsed.type === 'recording_status') {
+      const message = parsed as RecordingStatusMessage
+      for (const listener of this.recordingStatusListeners) {
+        listener(message)
+      }
+    } else if (parsed.type === 'replay_status') {
+      const message = parsed as ReplayStatusMessage
+      for (const listener of this.replayStatusListeners) {
+        listener(message)
       }
     }
   }

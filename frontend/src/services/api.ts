@@ -22,6 +22,45 @@ export interface SerialConnection {
   baudrate: number
 }
 
+export interface SerialInfo {
+  connected: boolean
+  port: string | null
+  baud_rate: number
+  error: string | null
+}
+
+export type RecordingFormat = 'can' | 'csv'
+
+export interface RecordingStatus {
+  active: boolean
+  filename: string | null
+  format: RecordingFormat | null
+  started_at: string | null
+  line_count: number
+  error: string | null
+}
+
+export interface RecordingInfo {
+  filename: string
+  format: RecordingFormat
+  size: number
+  modified: string
+}
+
+export interface ReplayStatus {
+  loaded: boolean
+  filename: string | null
+  format: RecordingFormat | null
+  is_playing: boolean
+  current_index: number
+  total_messages: number
+  playback_speed: number
+  completed: boolean
+  duration: number
+  current_time: number
+  error: string | null
+}
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 export class ApiError extends Error {
@@ -118,6 +157,7 @@ export const api = {
   serial: {
     getPorts: () => request<string[]>('/api/serial/ports'),
     getStatus: () => request<boolean>('/api/serial/status'),
+    getInfo: () => request<SerialInfo>('/api/serial/info'),
 
     connect: (options: SerialConnectOptions) =>
       postJson<SerialConnection>('/api/serial/connect', {
@@ -137,5 +177,28 @@ export const api = {
         headers: { 'Content-Type': 'application/octet-stream' },
         body: data as BodyInit,
       }),
+  },
+
+  recording: {
+    getStatus: () => request<RecordingStatus>('/api/recording/status'),
+    list: () => request<RecordingInfo[]>('/api/recording/list'),
+    start: (format: RecordingFormat) =>
+      postJson<RecordingStatus>('/api/recording/start', { format }),
+    stop: () =>
+      request<RecordingStatus>('/api/recording/stop', { method: 'POST' }),
+  },
+
+  replay: {
+    list: () => request<RecordingInfo[]>('/api/replay/recordings'),
+    getStatus: () => request<ReplayStatus>('/api/replay/status'),
+    load: (filename: string) =>
+      postJson<ReplayStatus>('/api/replay/load', { filename }),
+    start: (speed: number) =>
+      postJson<ReplayStatus>('/api/replay/start', { speed }),
+    pause: () =>
+      request<ReplayStatus>('/api/replay/pause', { method: 'POST' }),
+    stop: () => request<ReplayStatus>('/api/replay/stop', { method: 'POST' }),
+    seek: (index: number) =>
+      postJson<ReplayStatus>('/api/replay/seek', { index }),
   },
 }

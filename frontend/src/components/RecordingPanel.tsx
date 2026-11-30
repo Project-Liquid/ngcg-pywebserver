@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  api,
+  type RecordingFormat,
+  type RecordingInfo,
+  type RecordingStatus,
+} from '../services/api'
+import { errorMessage } from '../services/errors'
+import {
+  websocket,
+  type RecordingStatusMessage,
+} from '../services/websocket'
+import { formatBytes, formatDateTime } from '../utils/format'
+
+function fromMessage(message: RecordingStatusMessage): RecordingStatus {
+  const format =
+    message.format === 'csv' || message.format === 'can' ? message.format : null
+  return {
+    active: message.active,
+    filename: message.filename ?? null,
+    format,
+    started_at: message.started_at ?? null,
+    line_count: message.line_count ?? 0,
+    error: message.error ?? null,
+  }
+}
+
+export default function RecordingPanel() {
+  const [format, setFormat] = useState<RecordingFormat>('can')
+  const [status, setStatus] = useState<RecordingStatus | null>(null)
+  const [recordings, setRecordings] = useState<RecordingInfo[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const refresh = useCallback(async () => {
+    try {
+      const [nextStatus, list] = await Promise.all([
+        api.recording.getStatus(),
+        api.recording.list(),
+      ])
+      setStatus(nextStatus)
+      setRecordings(list)
+      if (nextStatus.format) setFormat(nextStatus.format)
+    } catch (refreshError) {
+      setError(errorMessage(refreshError))
+    }
+  }, [])
+
+  useEffect(() => {
+    // Load the initial state, then follow live recording status messages.
+    // oxlint-disable-next-line react/set-state-in-effect
+    void refresh()
+
+    return websocket.onRecordingStatus((message) => {
+      setStatus(fromMessage(message))
+      void api.recording
+        .list()
+        .then(setRecordings)
+        .catch((listError: unknown) => setError(errorMessage(listError)))
+    })
+  }, [refresh])
+
+  const start = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      setStatus(await api.recording.start(format))
+      setRecordings(await api.recording.list())
+    } catch (startError) {
+      setError(errorMessage(startError))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const stop = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      setStatus(await api.recording.stop())
+      setRecordings(await api.recording.list())
+    } catch (stopError) {
+      setError(errorMessage(stopError))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const active = status?.active ?? false
+
+  return (
+    <section className="panel">
+      <header className="panel-header">
+        <div>
+          <h2 className="panel-title">Recording</h2>
+          <p className="panel-subtitle">Save incoming lines on the server.</p>
+        </div>
+        <span className={`panel-badge ${active ? 'recording' : 'idle'}`}>
+          {active ? 'Recording' : 'Idle'}
+        </span>
+      </header>
+
+      <div className="button-row space-between">
+        <div className="segmented" role="group" aria-label="Recording format">
+          <button
+            type="button"
+            className={`segment ${format === 'can' ? 'active' : ''}`}
+            onClick={() => setFormat('can')}
+            disabled={active || busy}
+          >
+            CAN / CRTD
+          </button>
+          <button
+            type="button"
+            className={`segment ${format === 'csv' ? 'active' : ''}`}
+            onClick={() => setFormat('csv')}
+            disabled={active || busy}
+          >
+            CSV
+          </button>
+        </div>
+
+        {active ? (
+          <button
+            type="button"
+            className="button danger"
+            onClick={() => void stop()}
+            disabled={busy}
+          >
+            {busy ? 'Stopping…' : 'Stop recording'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => void start()}
+            disabled={busy}
+          >
+            {busy ? 'Starting…' : 'Start recording'}
+          </button>
+        )}
+      </div>
+
+      <div className="status-line">
+        {active && status?.filename ? (
+          <>
+            <span className="mono">{status.filename}</span>
+            <span className="muted">
+              {status.line_count ?? 0} line
+              {(status.line_count ?? 0) === 1 ? '' : 's'}
+            </span>
+          </>
+        ) : (
+          <span className="muted">
+            Recording starts with the next incoming line.
+          </span>
+        )}
+      </div>
+
+      {error || status?.error ? (
+        <p className="error">{error || status?.error}</p>
+      ) : null}
+
+      <div className="panel-divider" />
+
+      <div className="panel-subheader">
+        <span>Saved recordings</span>
+        <button
+          type="button"
+          className="button small"
+          onClick={() => void refresh()}
+          disabled={busy}
+        >
+          Refresh
+        </button>
+      </div>
+
+      {recordings.length === 0 ? (
+        <p className="panel-note">No recordings on the server yet.</p>
+      ) : (
+        <ul className="recording-list">
+          {recordings.slice(0, 8).map((item) => (
+            <li key={item.filename} className="recording-item">
+              <span className="recording-name mono">{item.filename}</span>
+              <span className="recording-meta">
+                {item.format.toUpperCase()} · {formatBytes(item.size)} ·{' '}
+                {formatDateTime(item.modified)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
