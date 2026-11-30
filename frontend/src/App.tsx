@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import KeyButtonWidget from './components/KeyButtonWidget'
+import KeySendWidget from './components/KeySendWidget'
+import ParsedDataPreview from './components/ParsedDataPreview'
 import RawSerialWidget from './components/RawSerialWidget'
 import RecordingPanel from './components/RecordingPanel'
 import ReplayPanel from './components/ReplayPanel'
+import SendWidget from './components/SendWidget'
 import SerialPanel from './components/SerialPanel'
+import { CanProcProvider } from './components/parsers/canproc'
+import { CsvProcProvider } from './components/parsers/csvproc'
 import { api } from './services/api'
 import { errorMessage } from './services/errors'
 import { websocket, type WebSocketState } from './services/websocket'
@@ -10,6 +16,13 @@ import './App.css'
 
 type HealthState = 'checking' | 'online' | 'offline'
 type SerialState = 'checking' | 'connected' | 'disconnected' | 'unknown'
+
+const DEMO_KEY_BUTTON = {
+  id: 'demo-key-button',
+  name: 'Demo key (sends A)',
+  sendMessage: 'A',
+  toggleEnabled: true,
+}
 
 interface StatusCardProps {
   title: string
@@ -37,6 +50,7 @@ function App() {
   const [serial, setSerial] = useState<SerialState>('checking')
   const [serialDetail, setSerialDetail] = useState('Checking the serial port…')
   const [wsState, setWsState] = useState<WebSocketState>(websocket.state)
+  const [replayPlaying, setReplayPlaying] = useState(false)
   const [lastChecked, setLastChecked] = useState<Date | null>(null)
 
   const refresh = useCallback(async () => {
@@ -96,6 +110,14 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    // Replay data arrives on the same WebSocket as live serial data. The
+    // parser providers use this flag to treat replay playback as connected.
+    return websocket.onReplayStatus((status) => {
+      setReplayPlaying(status.is_playing)
+    })
+  }, [])
+
   const wsLabel =
     wsState === 'connected'
       ? 'Connected'
@@ -120,69 +142,82 @@ function App() {
           ? 'unknown'
           : 'neutral'
 
+  const dataSource = replayPlaying ? 'log' : 'live'
+
   return (
-    <main className="app">
-      <header className="app-header">
-        <div>
-          <h1>GCGUI Web</h1>
-          <p>Browser dashboard for the FastAPI serial server.</p>
-        </div>
-        <button
-          type="button"
-          className="refresh-button"
-          onClick={() => void refresh()}
-        >
-          Refresh status
-        </button>
-      </header>
+    <CanProcProvider dataSource={dataSource} isRunning={replayPlaying}>
+      <CsvProcProvider dataSource={dataSource} isRunning={replayPlaying}>
+        <main className="app">
+          <header className="app-header">
+            <div>
+              <h1>GCGUI Web</h1>
+              <p>Browser dashboard for the FastAPI serial server.</p>
+            </div>
+            <button
+              type="button"
+              className="refresh-button"
+              onClick={() => void refresh()}
+            >
+              Refresh status
+            </button>
+          </header>
 
-      <section className="status-grid" aria-label="Server status">
-        <StatusCard
-          title="HTTP API"
-          tone={health}
-          value={
-            health === 'online'
-              ? 'Online'
-              : health === 'offline'
-                ? 'Offline'
-                : 'Checking…'
-          }
-          detail={healthDetail}
-        />
-        <StatusCard
-          title="WebSocket"
-          tone={wsState}
-          value={wsLabel}
-          detail="Live serial data channel"
-        />
-        <StatusCard
-          title="Serial port"
-          tone={serialTone}
-          value={serialLabel}
-          detail={serialDetail}
-        />
-      </section>
+          <section className="status-grid" aria-label="Server status">
+            <StatusCard
+              title="HTTP API"
+              tone={health}
+              value={
+                health === 'online'
+                  ? 'Online'
+                  : health === 'offline'
+                    ? 'Offline'
+                    : 'Checking…'
+              }
+              detail={healthDetail}
+            />
+            <StatusCard
+              title="WebSocket"
+              tone={wsState}
+              value={wsLabel}
+              detail="Live serial data channel"
+            />
+            <StatusCard
+              title="Serial port"
+              tone={serialTone}
+              value={serialLabel}
+              detail={serialDetail}
+            />
+          </section>
 
-      <section className="workspace" aria-label="Controls">
-        <div className="workspace-column">
-          <SerialPanel />
-          <RecordingPanel />
-        </div>
-        <div className="workspace-column">
-          <ReplayPanel />
-        </div>
-      </section>
+          <section className="workspace" aria-label="Controls">
+            <div className="workspace-column">
+              <SerialPanel />
+              <RecordingPanel />
+            </div>
+            <div className="workspace-column">
+              <ReplayPanel />
+            </div>
+          </section>
 
-      <section className="monitor" aria-label="Raw serial data">
-        <RawSerialWidget />
-      </section>
+          <section className="monitor" aria-label="Raw serial data">
+            <RawSerialWidget />
+          </section>
 
-      <footer className="app-footer">
-        {lastChecked
-          ? `Last API check: ${lastChecked.toLocaleTimeString()}`
-          : 'Waiting for the first API check…'}
-      </footer>
-    </main>
+          <section className="widget-dock" aria-label="Serial widgets">
+            <SendWidget />
+            <KeySendWidget />
+            <KeyButtonWidget shape={DEMO_KEY_BUTTON} />
+            <ParsedDataPreview />
+          </section>
+
+          <footer className="app-footer">
+            {lastChecked
+              ? `Last API check: ${lastChecked.toLocaleTimeString()}`
+              : 'Waiting for the first API check…'}
+          </footer>
+        </main>
+      </CsvProcProvider>
+    </CanProcProvider>
   )
 }
 
