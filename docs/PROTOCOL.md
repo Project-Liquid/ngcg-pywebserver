@@ -1,0 +1,329 @@
+# GCGUI Web protocol
+
+This document is the stable reference for browser/server communication. The
+React client and the Python server both depend on these shapes; change them
+together and update the tests.
+
+## WebSocket
+
+Connect to:
+
+```text
+ws://SERVER:8000/ws
+```
+
+The server sends four messages immediately after a browser connects:
+
+1. `hello`
+2. `serial_status`
+3. `recording_status`
+4. `replay_status`
+
+After that, it pushes live data and status changes. Every message is a JSON
+object with a `type` string. Unknown message types should be ignored by
+clients.
+
+### `hello`
+
+```json
+{
+  "type": "hello",
+  "message": "WebSocket connected"
+}
+```
+
+### `serial_status`
+
+Sent on connect, on connect/disconnect, and when the reader reports an error.
+
+```json
+{
+  "type": "serial_status",
+  "connected": true,
+  "port": "/dev/ttyUSB0",
+  "baud_rate": 115200,
+  "error": null
+}
+```
+
+`port`, `baud_rate`, and `error` are optional in the message; `connected` is
+always present.
+
+### `serial_data`
+
+One line received from the serial device, or one line emitted by replay.
+
+```json
+{
+  "type": "serial_data",
+  "timestamp": "2026-11-30T05:02:54.194Z",
+  "data": "2172.562 R29 0000052C 00 00 FF FF FF FF FF FF"
+}
+```
+
+- `timestamp` is the server's wall-clock receive time in UTC ISO 8601 format.
+  It is not the timestamp embedded in the serial line.
+- `data` has its trailing `\r`/`\n` removed. The rest of the line is preserved.
+- Replayed lines use the same message shape. The original timestamp remains in
+  the line text.
+
+### `recording_status`
+
+Sent on connect, when recording starts or stops, and when a write fails.
+
+```json
+{
+  "type": "recording_status",
+  "active": true,
+  "filename": "live-2026-11-30T05-02-54-194Z.crtd",
+  "format": "can",
+  "started_at": "2026-11-30T05:02:54.194Z",
+  "line_count": 42,
+  "error": null
+}
+```
+
+`format` is `"can"` or `"csv"`. When idle, `filename`, `format`, and
+`started_at` are `null` and `line_count` is `0`.
+
+### `replay_status`
+
+Sent on connect, load, start, pause, stop, seek, completion, and every 100
+messages while replay is running.
+
+```json
+{
+  "type": "replay_status",
+  "loaded": true,
+  "filename": "live-2026-11-30T05-02-54-194Z.crtd",
+  "format": "can",
+  "is_playing": true,
+  "current_index": 42,
+  "total_messages": 1000,
+  "playback_speed": 1.0,
+  "completed": false,
+  "duration": 123.45,
+  "current_time": 5.67,
+  "error": null
+}
+```
+
+- `current_index` is the number of messages already emitted.
+- `duration` is the timestamp of the last message in the recording.
+- `current_time` is the timestamp of the message at `current_index` (clamped to
+  the last message).
+- After completion, `is_playing` is `false`, `completed` is `true`, and
+  `current_index` equals `total_messages`.
+
+### `pong`
+
+```json
+{
+  "type": "pong"
+}
+```
+
+The browser may send the text `ping` to check that the socket is alive.
+
+## HTTP actions
+
+Use HTTP for actions that change state. This keeps the WebSocket protocol
+simple and easy to debug.
+
+### Serial
+
+```http
+GET  /api/serial/ports
+GET  /api/serial/status
+GET  /api/serial/info
+POST /api/serial/connect
+POST /api/serial/disconnect
+POST /api/serial/send
+POST /api/serial/send_raw
+```
+
+Connect request:
+
+```json
+{
+  "port": "/dev/ttyUSB0",
+  "baudrate": 115200,
+  "timeout": 1.0
+}
+```
+
+Connect response:
+
+```json
+{
+  "connected": true,
+  "port": "/dev/ttyUSB0",
+  "baudrate": 115200
+}
+```
+
+Send request:
+
+```json
+{
+  "data": "hello\n"
+}
+```
+
+The response is the number of bytes written. Sending requires an open port;
+otherwise the server returns HTTP `409`.
+
+### Recording
+
+```http
+POST /api/recording/start
+POST /api/recording/stop
+GET  /api/recording/status
+GET  /api/recording/list
+```
+
+Start request:
+
+```json
+{
+  "format": "can"
+}
+```
+
+`format` is `"can"` (default, `.crtd`) or `"csv"`. Starting a recording with a
+different format while one is active closes the old file and starts a new one.
+
+List response:
+
+```json
+[
+  {
+    "filename": "live-2026-11-30T05-02-54-194Z.crtd",
+    "format": "can",
+    "size": 4096,
+    "modified": "2026-11-30T05:03:10.000Z"
+  }
+]
+```
+
+### Replay
+
+```http
+GET  /api/replay/recordings
+POST /api/replay/load
+POST /api/replay/start
+POST /api/replay/pause
+POST /api/replay/stop
+GET  /api/replay/status
+POST /api/replay/seek
+```
+
+Load request:
+
+```json
+{
+  "filename": "live-2026-11-30T05-02-54-194Z.crtd"
+}
+```
+
+Start request:
+
+```json
+{
+  "speed": 1.0
+}
+```
+
+Speed must be between `0.05` and `100`. Replay never opens an arbitrary
+filesystem path: the server accepts only a bare file name inside
+`data/recordings/` with a `.crtd` or `.csv` extension.
+
+Seek request:
+
+```json
+{
+  "index": 42
+}
+```
+
+### Configurations
+
+```http
+GET    /api/config
+GET    /api/config/{name}
+POST   /api/config
+DELETE /api/config/{name}
+```
+
+Save request:
+
+```json
+{
+  "name": "pitwall",
+  "config": {
+    "version": "1.0.0",
+    "shapes": []
+  }
+}
+```
+
+Names are limited to letters, numbers, dots, dashes, and underscores. Path
+separators and traversal are rejected. Configuration files are stored as JSON
+under `data/configurations/`.
+
+## Error responses
+
+Errors use FastAPI's standard shape:
+
+```json
+{
+  "detail": "Failed to connect to /dev/ttyUSB0"
+}
+```
+
+Validation errors return HTTP `422` with a `detail` array. Common statuses:
+
+| Status | Meaning |
+|---|---|
+| `400` | The file is not a usable recording or configuration. |
+| `404` | The recording or configuration does not exist. |
+| `409` | The action conflicts with current state (no port, no loaded replay). |
+| `422` | The request body or file name is invalid. |
+| `503` | The serial port could not be opened. |
+
+## Recording file formats
+
+### CRTD
+
+```text
+CXXRTL gcgui live capture 2026-03-29T16:24:25.879Z
+4611.387 R11 36 7D 96 4F 03 B1 97 38 23
+4611.430 R29 00001F2C 02 06 22 00 6A 00 FF FF
+```
+
+Replay accepts lines with a numeric timestamp, a CAN id (optionally prefixed
+with `R` or `T`), and at least one hexadecimal data byte. Lines without a valid
+message are skipped.
+
+### CSV
+
+```text
+# gcgui csv live capture 2026-09-26T13:40:00.000Z
+12.345, 512, 23.7
+12.545, 508, 23.8
+```
+
+Replay uses the first column as a timestamp when it is numeric. If it is not
+numeric, the line is spaced `100 ms` after the previous line.
+
+## Timing
+
+Replay follows the original Electron behavior:
+
+```text
+delay = min(max(0, (next_timestamp - current_timestamp) / speed), 0.1 seconds)
+```
+
+The `100 ms` cap prevents long pauses in sparse recordings. It also means a
+recording with gaps larger than 100 ms will replay faster than its original
+wall-clock timing.

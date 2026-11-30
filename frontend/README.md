@@ -1,32 +1,46 @@
-# React + TypeScript + Vite
+# GCGUI Web frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite dashboard for the GCGUI FastAPI server.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+pnpm install
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Vite proxies `/api` and `/ws` to `http://127.0.0.1:8000`, so start the backend
+first:
+
+```bash
+uv run uvicorn app.main:app --app-dir backend --reload
+```
+
+## Production build
+
+```bash
+pnpm build
+```
+
+The output is written to `dist/`. The FastAPI server serves that directory at
+`/` when it exists at startup, so after building, restart the backend and open
+`http://127.0.0.1:8000`.
+
+## Checks
+
+```bash
+pnpm lint
+pnpm build
+```
+
+## Structure
+
+- `src/components/SerialPanel.tsx` — port selection, connect/disconnect, send.
+- `src/components/RecordingPanel.tsx` — CAN/CRTD or CSV recording.
+- `src/components/ReplayPanel.tsx` — load, play, pause, seek, and speed.
+- `src/components/RawSerialWidget.tsx` — live raw line feed.
+- `src/services/api.ts` — typed HTTP client.
+- `src/services/websocket.ts` — `/ws` client and typed message listeners.
+- `src/utils/format.ts` — byte, date, and duration formatting.
+
+The protocol is documented in [`../docs/PROTOCOL.md`](../docs/PROTOCOL.md).

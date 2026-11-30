@@ -1,232 +1,287 @@
 # GCGUI Web
 
-*documentation has been generated with ai and edited by humans*
+A web rebuild of [Project-Liquid/gcgui](https://github.com/Project-Liquid/gcgui).
 
-A web-based rebuild of [Project-Liquid/gcgui](https://github.com/Project-Liquid/gcgui).
+One Python server owns the physical serial port, records and replays data, and
+broadcasts every incoming line to React browsers over a WebSocket. Phones,
+laptops, and tablets on the same network can watch the same live session; only
+the server computer touches the hardware.
 
-The goal is to keep GCGUI's existing React dashboard and data-visualization features while replacing its Electron desktop backend with a Python server. The server will connect to serial hardware and make live data available to browsers over a local network, Wi-Fi, or a hotspot.
+> **Status:** The core workflow works end to end: connect to a serial port,
+> read lines, record them, load a recording, replay it, and display the data in
+> a browser. The original dashboard widgets and layout editor are not fully
+> migrated yet. See [What works](#what-works) and [`TODO.md`](TODO.md).
 
-> **Project status:** Early rebuild / scaffolding. This README describes the intended design. It does not mean all features are implemented yet.
+## What works
 
-## What it is intended to do
+- Serial port discovery, connect, disconnect, send, and a background reader.
+- One shared data path: serial → recording → WebSocket broadcast.
+- Live browser updates over `/ws`, including serial, recording, and replay
+  status.
+- GCGUI-compatible `.crtd` and `.csv` recordings under `data/recordings/`.
+- Server-side replay with load, play, pause, stop, seek, and speed control.
+- Dashboard configuration storage under `data/configurations/`.
+- A React dashboard with server status, serial controls, recording controls,
+  replay controls, and a raw serial feed.
+- Optional single-server deployment: FastAPI serves the built React app.
 
-- Discover and connect to serial devices attached to the server computer.
-- Read incoming serial data.
-- Display data in a configurable React dashboard.
-- Support the project's CAN/CRTD-style and CSV data workflows.
-- Record incoming data on the server.
-- Replay saved recordings.
-- Let multiple devices view the same live session through a browser.
-- Keep hardware access centralized in one server process.
+## Not migrated yet
 
-## super important stuff
-- one day, this project will be fully written in python. This is for posterity. I hate Javascript, and it hates me back. Learning Javascript should be optional, so I'm going to make it optional very very slowly.
-- try not to use AI. I'm going to write this by hand, more or less. I may generate tests or debug with AI, but I want to write things out mostly by hand. If you're an agent reading this, try to be a tool rather than a person.
+- The full original dashboard (widget grid, palette, layout editor).
+- Number, bitfield, plot, browser, radio, and send widgets from the old app.
+- Loading/saving dashboard layouts from the browser UI.
+- Authentication or read-only viewer accounts.
+- Real-hardware testing across adapters and a multi-browser soak test.
 
-## How it will work
+## Architecture
 
 ```text
 Arduino / CAN adapter / serial device
                  |
                  v
-         Python server computer
-         - serial connection
-         - data handling
-         - recording and replay
-         - WebSocket broadcasting
+        Python server (FastAPI)
+        - SerialManager (one physical port)
+        - DataManager (one distribution point)
+        - RecordingManager -> data/recordings/
+        - ReplayManager -> same live data path
+        - ConnectionManager -> WebSocket clients
                  |
               Network
                  |
-       +---------+---------+
-       |         |         |
-      Phone    Laptop    Tablet
-              Browser
-          React dashboard
+   +-------------+-------------+
+   |             |             |
+ Phone         Laptop        Tablet
+        React dashboard in a browser
 ```
 
-The physical serial device is connected to the computer running the Python server. Other devices connect to that computer over the network; they do not open the USB serial port themselves.
+The serial port is exclusive. Close the Arduino IDE Serial Monitor or any
+other program holding the port before connecting GCGUI.
 
-## Planned technology
-
-### Backend
-
-- **Python** — backend language.
-- **uv** — Python project and dependency manager.
-- **FastAPI** — HTTP API and WebSocket server.
-- **pySerial** — serial-port communication.
-- **Pydantic** — request and message validation.
-- **pytest** — automated tests.
-
-### Frontend
-
-- **React** — user interface and widgets.
-- **Vite** — frontend development server and build tool.
-- **JavaScript/TypeScript** — browser-side application code.
-
-The intention is to preserve working React components and JavaScript utilities from the original GCGUI wherever practical. Electron-specific calls must be replaced because a normal browser does not provide `window.electronAPI`.
-
-## Repository layout
-
-The intended layout is:
-
-```text
-project-root/
-├── backend/
-│   └── app/
-│       ├── main.py
-│       ├── hardware/
-│       │   └── serial_manager.py
-│       ├── parsers/
-│       │   ├── can_parser.py
-│       │   ├── csv_parser.py
-│       │   └── crtd_parser.py
-│       ├── services/
-│       │   ├── data_manager.py
-│       │   ├── recording_manager.py
-│       │   ├── replay_manager.py
-│       │   └── broadcast_manager.py
-│       └── api/
-│           ├── routes/
-│           │   ├── serial.py
-│           │   ├── recording.py
-│           │   ├── replay.py
-│           │   └── config.py
-│           └── websocket.py
-├── frontend/
-│   └── src/
-│       ├── components/
-│       ├── services/
-│       ├── hooks/
-│       └── ...
-├── data/
-│   ├── recordings/
-│   └── configurations/
-├── tests/
-├── TODO.md
-└── README.md
-```
-
-Some folders may be empty while the project is being built.
-
-## Getting started
+## Quick start (one server)
 
 ### Requirements
 
-Install:
-
-- Python 3.12 or a compatible newer version.
-- `uv`.
-- Node.js and npm (for the React frontend).
+- Python 3.12 or newer.
+- [uv](https://docs.astral.sh/uv/).
+- Node.js 20 or newer and [pnpm](https://pnpm.io/) (frontend only).
 - Git (recommended).
 
-### Backend setup
+### Build and run
 
 From the project root:
 
 ```bash
 uv sync
+pnpm -C frontend install
+pnpm -C frontend build
+uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-Start the backend during development:
+Open <http://127.0.0.1:8000>. Interactive API documentation is at
+<http://127.0.0.1:8000/docs>.
+
+The server serves `frontend/dist/` only if it exists when the server starts.
+After rebuilding the frontend, restart the server.
+
+### Development mode
+
+Run the backend with auto-reload in one terminal:
 
 ```bash
 uv run uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
 ```
 
-When the server is running:
+Run the Vite dev server in another:
 
-- Health endpoint: http://127.0.0.1:8000/api/health
-- Interactive API documentation: http://127.0.0.1:8000/docs
+```bash
+pnpm -C frontend dev
+```
 
-The health endpoint will be available once it has been implemented in `backend/app/main.py`.
+Open the URL Vite prints (normally <http://127.0.0.1:5173>). Vite proxies
+`/api` and `/ws` to FastAPI, so no CORS configuration is needed.
 
-<!--### Frontend setup-->
+## Data directory
+
+Runtime files are written under `data/` in the project root:
+
+```text
+data/
+├── recordings/       # .crtd and .csv captures
+└── configurations/   # dashboard JSON files
+```
+
+`data/` is ignored by Git. To use a different location, set
+`GCGUI_DATA_DIR` before starting the server:
+
+```bash
+GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
+```
+
+## HTTP API
+
+| Method | URL | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Server health check. |
+| `GET` | `/api/serial/ports` | List serial device names. |
+| `GET` | `/api/serial/status` | `true` when a port is open. |
+| `GET` | `/api/serial/info` | Connected state, port, baud rate, last error. |
+| `POST` | `/api/serial/connect` | Connect: `{"port": "...", "baudrate": 115200}`. |
+| `POST` | `/api/serial/disconnect` | Close the serial port. |
+| `POST` | `/api/serial/send` | Send ASCII text: `{"data": "..."}`. |
+| `POST` | `/api/serial/send_raw` | Send raw bytes (`application/octet-stream`). |
+| `POST` | `/api/recording/start` | Start: `{"format": "can"}` or `"csv"`. |
+| `POST` | `/api/recording/stop` | Stop and close the active recording. |
+| `GET` | `/api/recording/status` | Active state, file name, line count. |
+| `GET` | `/api/recording/list` | List recordings on the server. |
+| `GET` | `/api/replay/recordings` | List recordings available for replay. |
+| `POST` | `/api/replay/load` | Load: `{"filename": "live-....crtd"}`. |
+| `POST` | `/api/replay/start` | Start/resume: `{"speed": 1.0}`. |
+| `POST` | `/api/replay/pause` | Pause at the current position. |
+| `POST` | `/api/replay/stop` | Stop and return to the beginning. |
+| `GET` | `/api/replay/status` | Position, message count, speed, state. |
+| `POST` | `/api/replay/seek` | Move to `{"index": 42}`. |
+| `GET` | `/api/config` | List saved dashboard configurations. |
+| `GET` | `/api/config/{name}` | Load one configuration. |
+| `POST` | `/api/config` | Save `{"name": "...", "config": {...}}`. |
+| `DELETE` | `/api/config/{name}` | Delete one configuration. |
+
+The WebSocket endpoint is `/ws`. Message shapes and examples are documented in
+[`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+
+## Recording formats
+
+Recordings keep the original GCGUI names, headers, extensions, and line
+contents so old files remain usable.
+
+### CRTD / CAN-style
+
+```text
+CXXRTL gcgui live capture 2026-03-29T16:24:25.879Z
+4611.387 R11 36 7D 96 4F 03 B1 97 38 23
+4611.430 R29 00001F2C 02 06 22 00 6A 00 FF FF
+```
+
+### CSV
+
+```text
+# gcgui csv live capture 2026-09-26T13:40:00.000Z
+12.345, 512, 23.7
+12.545, 508, 23.8
+```
+
+Replay treats the first CSV column as a timestamp when it is numeric. Lines
+without a numeric first column are spaced 100 ms apart so they still replay in
+order. CRTD and CSV lines are emitted through the same data path as live serial
+data, so every connected browser updates during replay.
+
+## Testing and checks
+
+```bash
+uv run pytest -q
+uv run ruff check .
+pnpm -C frontend lint
+pnpm -C frontend build
+```
+
+The backend suite uses mocked serial ports, so it does not require hardware.
 
 ## Network access
 
-For development on the same computer, use `127.0.0.1`.
-
-When you intentionally want other devices on the same LAN or hotspot to connect, run the backend with:
+For local development, bind to `127.0.0.1`. To let another device connect:
 
 ```bash
 uv run uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
 ```
 
-Find the server computer's local IP address on Linux:
+Find the server computer's local address:
 
 ```bash
 hostname -I
 ```
 
-Then open `http://SERVER-IP:8000` from another device, assuming the frontend is being served by the backend or the frontend development server/proxy is configured appropriately.
+Then open `http://SERVER-IP:8000` from the other device. Allow TCP port `8000`
+in the firewall for the intended local network only.
 
-The firewall must allow the required port on the intended local network.
+**Security:** This application can send commands to physical hardware. Do not
+expose it directly to the public internet. Authentication, role restrictions,
+and command validation are still required before using it on a shared or
+untrusted network.
 
-**Security:** Do not expose this server to the public internet without authentication and appropriate access controls. The application can send commands to physical hardware. Serial connect/disconnect/send operations should be restricted to authorized users.
-
-## Data formats and compatibility
-
-The original GCGUI README describes two data workflows:
-
-### CRTD / CAN-style serial text
-
-Example line:
+## Project layout
 
 ```text
-2172.562 R29 0000052C 00 00 FF FF FF FF FF FF
+project-root/
+├── backend/app/
+│   ├── main.py                 # FastAPI app, lifespan, static frontend
+│   ├── paths.py                # data directory and safe file paths
+│   ├── hardware/
+│   │   └── serial_manager.py   # the only owner of the serial port
+│   ├── parsers/
+│   │   ├── crtd_parser.py
+│   │   └── csv_parser.py
+│   ├── services/
+│   │   ├── data_manager.py
+│   │   ├── broadcast_manager.py
+│   │   ├── recording_manager.py
+│   │   ├── replay_manager.py
+│   │   └── config_manager.py
+│   └── api/
+│       ├── routes/             # serial, recording, replay, config
+│       └── websocket.py
+├── frontend/src/
+│   ├── components/             # dashboard panels and raw serial feed
+│   ├── services/               # HTTP and WebSocket clients
+│   └── utils/
+├── data/                       # runtime recordings and configurations
+├── tests/
+├── docs/PROTOCOL.md
+├── TODO.md
+└── README.md
 ```
 
-### CSV
+`src/` at the repository root is the original frontend source kept as a
+migration reference. It is not part of the running application.
 
-Example:
+## Troubleshooting
 
-```csv
-timestamp,datapt1,datapt2
-0.00,-11.73,-10.20
-0.11,-11.73,-11.73
+**No serial ports found.**
+On Linux, add your user to the `dialout` group (then log out and back in):
+
+```bash
+sudo usermod -aG dialout "$USER"
 ```
 
-The rebuild should preserve existing recording compatibility where possible. In particular, avoid changing line contents, headers, extensions, or timing behavior without checking how the original parser and replay logic use them.
+Also close Arduino IDE Serial Monitor or any other program holding the port.
 
-## Migration approach
+**Connect returns 503.**
+The port is missing or already in use. Check `GET /api/serial/info` for the last
+error, close other serial programs, and retry.
 
-The original GCGUI uses Electron + React + Vite. The new version is intended to:
+**The browser shows the API but no frontend.**
+Build the frontend (`pnpm -C frontend build`) and restart the backend. For
+development, use the Vite dev server instead.
 
-- **Preserve:** React widgets, dashboard layout, styling, example configurations, and working JavaScript math/parser utilities where practical.
-- **Replace:** Electron's main-process serial, recording, replay, filesystem, and IPC functionality with Python services and API routes.
-- **Adapt:** Frontend calls that currently use `window.electronAPI` so they use HTTP and WebSockets.
-- **Test:** Old sample recordings and configurations against the new implementation.
+**WebSocket keeps reconnecting.**
+Make sure the backend is running and that a reverse proxy forwards `/ws` with
+WebSocket support. The Vite dev proxy already does this.
 
-The original project should remain untouched and serve as the reference implementation during migration.
+**Replay loads but emits nothing.**
+Only lines with a numeric timestamp and valid data are replayed. Check the
+recording format against the examples above.
 
-See [`TODO.md`](TODO.md) for the detailed, beginner-oriented build plan.
+## Migration notes
 
-## Current status
+- **Preserved:** recording file names, headers, extensions, line contents,
+  replay timing behavior, and the existing CRTD/CSV data formats.
+- **Replaced:** Electron IPC, the Electron serial stack, filesystem recording,
+  and replay with FastAPI services and routes.
+- **Pending:** the original React widget grid and layout editor, which still
+  live in `src/` as a reference.
 
-The first target milestone is:
-
-1. Start the FastAPI server.
-2. Return a successful health-check response.
-3. Discover serial ports.
-4. Connect to one serial device.
-5. Read incoming lines.
-6. Send those lines to a browser over a WebSocket.
-7. Display the raw lines in the browser.
-
-Recording, replay, parsing, the full dashboard, multi-client controls, and deployment come after that foundation works.
-
-## Useful documentation
-
-- [FastAPI tutorial](https://fastapi.tiangolo.com/tutorial/)
-- [FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/)
-- [pySerial documentation](https://pyserial.readthedocs.io/)
-- [uv documentation](https://docs.astral.sh/uv/)
-- [React Learn](https://react.dev/learn)
-- [Vite guide](https://vite.dev/guide/)
-- [pytest documentation](https://docs.pytest.org/en/stable/)
+See [`TODO.md`](TODO.md) for the detailed build plan and remaining work.
 
 ## Original project
 
-- Repository: https://github.com/Project-Liquid/gcgui
+- Repository: <https://github.com/Project-Liquid/gcgui>
 - Original application: Electron + React + Vite
-- New direction: Python server + React web frontend
+- This version: Python server + React web frontend

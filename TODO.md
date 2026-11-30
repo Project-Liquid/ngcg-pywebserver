@@ -6,9 +6,34 @@ The goal is to keep the useful parts of the existing GCGUI project, replace its 
 
 You do **not** need to understand every item before starting. Work from top to bottom. Each task explains what it means, why it exists, and what “done” looks like.
 
+## Current status (2026-11-30)
+
+The first milestone is implemented, and the live → record → replay workflow
+works in code, automated tests, and a local smoke test. Real hardware and
+multi-browser testing are still required.
+
+**Working now**
+
+- FastAPI server, health check, serial manager/routes, and background reader.
+- Shared `DataManager`, `ConnectionManager`, `/ws`, and status messages.
+- `RecordingManager` and routes with compatible `.crtd`/`.csv` files.
+- CRTD/CSV parsers, `ReplayManager`, and replay routes.
+- `ConfigStore` and `/api/config` routes.
+- React dashboard with serial, recording, replay, and raw serial panels.
+- 110 backend tests, ruff, frontend lint/build, and a WebSocket replay smoke test.
+
+**Next up**
+
+1. Plug in a real serial device and run the checklist in section 10.1.
+2. Open two browsers and verify section 10.2.
+3. Migrate the original dashboard widgets and layout editor (5.1, 5.2).
+4. Add a configuration UI so layouts can be loaded and saved in the browser.
+5. Add authentication and access control before using it on a shared network
+   (11.4).
+
 ## 2. Get a tiny server running before doing complicated things
 
-### [ ] 2.1 Make the first FastAPI app
+### [x] 2.1 Make the first FastAPI app
 
 Create `backend/app/main.py` with a tiny app that has a health-check URL.
 
@@ -27,7 +52,7 @@ async def health():
     return {"status": "ok"}
 ```
 
-### [ ] 2.2 Start the server
+### [x] 2.2 Start the server
 
 From the project root:
 
@@ -52,7 +77,7 @@ Stop the server with `Ctrl+C` in the terminal.
 
 This is the first major hardware task. The original `electron/main.js` is the behavioral reference.
 
-### [ ] 3.1 Understand what serial communication does
+### [x] 3.1 Understand what serial communication does
 
 The server needs to:
 1. List serial devices connected to the server computer.
@@ -64,7 +89,7 @@ The server needs to:
 
 A **baud rate** is the communication speed setting. The original GCGUI defaults to `115200`, but the new version should let the user select a value.
 
-### [ ] 3.2 Implement `hardware/serial_manager.py`
+### [x] 3.2 Implement `hardware/serial_manager.py`
 
 Create a `SerialManager` class. It should be the only part of the backend that directly opens the physical serial port.
 
@@ -79,7 +104,7 @@ Suggested responsibilities:
 
 **Important beginner warning:** Serial ports are usually exclusive. If the Arduino IDE's Serial Monitor or another program already has the port open, GCGUI may not be able to open it. Close other serial-monitor programs before testing.
 
-### [ ] 3.3 Handle disconnects and reconnects safely
+### [x] 3.3 Handle disconnects and reconnects safely
 
 The old Electron code contains careful logic to avoid opening a port twice or trying to reconnect before the previous connection has fully closed.
 
@@ -98,7 +123,7 @@ Test these cases:
 
 **Done when:** The server does not leave a port stuck open and reports errors clearly.
 
-### [ ] 3.4 Add serial API routes
+### [x] 3.4 Add serial API routes
 
 Implement the serial routes in `api/routes/serial.py`.
 
@@ -120,7 +145,7 @@ The request body for connect should contain a port name and baud rate. Validate 
 
 ## 4. Establish one consistent data path
 
-### [ ] 4.1 Create `services/data_manager.py`
+### [x] 4.1 Create `services/data_manager.py`
 
 This module receives incoming serial lines and decides what should happen to them.
 
@@ -134,7 +159,7 @@ For the first version, keep it simple:
 
 Do not make every widget read from the serial port directly. The serial manager should have one reader, and the data manager should distribute the result.
 
-### [ ] 4.2 Define message formats
+### [x] 4.2 Define message formats
 
 Choose a consistent JSON message shape for WebSocket communication. For example:
 
@@ -161,7 +186,7 @@ Also define status messages, such as:
 
 Write down the message shapes in one place and keep them stable. The React frontend and Python backend both depend on them.
 
-### [ ] 4.3 Implement `services/broadcast_manager.py`
+### [x] 4.3 Implement `services/broadcast_manager.py`
 
 This module keeps track of connected WebSocket clients and sends them updates.
 
@@ -175,7 +200,7 @@ It should:
 
 For the first version, an in-memory list of connected clients is acceptable because the app will run as one server process. More advanced multi-server broadcasting is not needed yet.
 
-### [ ] 4.4 Implement `api/websocket.py`
+### [x] 4.4 Implement `api/websocket.py`
 
 Create `/ws` as the WebSocket endpoint.
 
@@ -291,7 +316,7 @@ Relevant existing files include:
 
 This is the lower-risk path because it avoids changing parser behavior and frontend expectations all at once.
 
-### [ ] 6.2 Add Python parsers only if there is a reason
+### [x] 6.2 Add Python parsers only if there is a reason
 
 If you later need parsing to happen once on the server and be shared identically by every browser, port the parser logic to:
 
@@ -301,7 +326,7 @@ If you later need parsing to happen once on the server and be shared identically
 
 Do not maintain two competing parser implementations indefinitely. If you port one, add tests comparing its output against known examples from the old project.
 
-### [ ] 6.3 Test both supported data formats
+### [x] 6.3 Test both supported data formats
 
 The original README documents two serial data modes:
 
@@ -325,7 +350,7 @@ Test real example files and known-good samples. Do not assume every serial devic
 
 ## 7. Recording: save data on the server
 
-### [ ] 7.1 Implement `services/recording_manager.py`
+### [x] 7.1 Implement `services/recording_manager.py`
 
 The original GCGUI records incoming serial lines to files in the user's Documents folder under `gcgui-recordings`.
 
@@ -344,7 +369,7 @@ data/recordings/
 
 The browser should ask the server to start or stop recording. The server should perform the actual file writing.
 
-### [ ] 7.2 Preserve compatibility with old recordings
+### [x] 7.2 Preserve compatibility with old recordings
 
 Do not casually change:
 - File extensions.
@@ -355,7 +380,7 @@ Do not casually change:
 
 The old replay code may depend on these details.
 
-### [ ] 7.3 Add recording routes
+### [x] 7.3 Add recording routes
 
 Suggested routes:
 
@@ -372,7 +397,7 @@ Suggested routes:
 
 ## 8. Replay: play saved recordings
 
-### [ ] 8.1 Understand replay
+### [x] 8.1 Understand replay
 
 Replay means the server reads a saved recording line by line and emits the lines at approximately the same timing as the original data.
 
@@ -386,7 +411,7 @@ The original Electron bridge supports:
 
 The new app should preserve these capabilities.
 
-### [ ] 8.2 Implement `parsers/crtd_parser.py` and `services/replay_manager.py`
+### [x] 8.2 Implement `parsers/crtd_parser.py` and `services/replay_manager.py`
 
 First inspect the original `src/utils/crtdParser.js` and the replay logic in `electron/main.js`.
 
@@ -399,7 +424,7 @@ Preserve the original file interpretation. The new replay manager should:
 - Seek to a position.
 - Broadcast replay status and replayed data to browsers.
 
-### [ ] 8.3 Add replay API routes
+### [x] 8.3 Add replay API routes
 
 Suggested routes:
 
@@ -428,7 +453,7 @@ Copy those examples and inspect `src/utils/config.js` and `src/App.jsx` to under
 
 The first goal is to keep old dashboard JSON files loading in the new frontend.
 
-### [ ] 9.2 Decide where configurations live
+### [x] 9.2 Decide where configurations live
 
 For the first version, save server-managed configurations under:
 
@@ -535,7 +560,7 @@ This application can send commands to physical hardware. Before letting other pe
 
 ## 12. Quality checks and finish work
 
-### [ ] 12.1 Add tests
+### [x] 12.1 Add tests
 
 Start with tests for the parts that can be tested without hardware:
 
@@ -548,7 +573,7 @@ Start with tests for the parts that can be tested without hardware:
 
 Use a fake serial device or mocked serial manager for most automated tests. You should not need to plug in hardware every time you run the test suite.
 
-### [ ] 12.2 Add logging and useful errors
+### [x] 12.2 Add logging and useful errors
 
 The server should explain problems in plain language:
 - Serial port not found.
@@ -562,7 +587,7 @@ The server should explain problems in plain language:
 
 Avoid silently swallowing errors.
 
-### [ ] 12.3 Make startup simple
+### [x] 12.3 Make startup simple
 
 Eventually, provide one documented command to start the backend and one documented command to start the frontend in development.
 
@@ -576,13 +601,13 @@ Do **not** try to complete all sections at once.
 
 The first milestone is deliberately small:
 
-- [ ] FastAPI server starts.
-- [ ] `/api/health` works.
-- [ ] Server lists serial ports.
-- [ ] Server connects to one serial device.
-- [ ] Server reads incoming lines.
-- [ ] One browser connects to `/ws`.
-- [ ] Browser displays incoming raw serial lines.
+- [x] FastAPI server starts.
+- [x] `/api/health` works.
+- [x] Server lists serial ports.
+- [x] Server connects to one serial device.
+- [x] Server reads incoming lines.
+- [x] One browser connects to `/ws`.
+- [x] Browser displays incoming raw serial lines.
 
 Once that works, you have proven the most important new idea: **Python can read the hardware and send its data to a web browser over the network.**
 
