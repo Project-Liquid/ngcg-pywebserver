@@ -194,6 +194,32 @@ class RecordingManager:
             raise FileNotFoundError(filename)
         return path
 
+    def delete(self, filename: str) -> bool:
+        """Delete a finished recording.
+
+        The active recording is protected because deleting an open file is
+        surprising and leaves the manager writing to an unlinked path. Returns
+        ``False`` when the file was already gone.
+        """
+        with self._lock:
+            try:
+                path = self.resolve(filename)
+            except FileNotFoundError:
+                return False
+
+            if self._path is not None and path == self._path:
+                raise RecordingError("Cannot delete the active recording")
+
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                return False
+            except OSError as error:
+                raise RecordingError(f"Could not delete {filename}: {error}") from error
+
+            logger.info("Deleted recording %s", path.name)
+            return True
+
     def _close_locked(self) -> None:
         file = self._file
         self._file = None

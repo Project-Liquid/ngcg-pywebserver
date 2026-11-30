@@ -36,7 +36,8 @@ pnpm build
 ## Structure
 
 - `src/components/SerialPanel.tsx` — port selection, connect/disconnect, send.
-- `src/components/RecordingPanel.tsx` — CAN/CRTD or CSV recording.
+- `src/components/RecordingPanel.tsx` — CAN/CRTD or CSV recording, download,
+  and delete.
 - `src/components/ReplayPanel.tsx` — load, play, pause, seek, and speed.
 - `src/components/RawSerialWidget.tsx` — live raw line feed.
 - `src/services/api.ts` — typed HTTP client.

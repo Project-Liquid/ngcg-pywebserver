@@ -30,7 +30,9 @@ export default function RecordingPanel() {
   const [status, setStatus] = useState<RecordingStatus | null>(null)
   const [recordings, setRecordings] = useState<RecordingInfo[]>([])
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState('')
   const [error, setError] = useState('')
+  const active = status?.active ?? false
 
   const refresh = useCallback(async () => {
     try {
@@ -60,6 +62,23 @@ export default function RecordingPanel() {
     })
   }, [refresh])
 
+  useEffect(() => {
+    // The server broadcasts status when a recording starts and stops, not on
+    // every line, so poll while active to keep the line count current.
+    if (!active) return
+
+    const timer = window.setInterval(() => {
+      api.recording
+        .getStatus()
+        .then(setStatus)
+        .catch(() => {
+          // A single failed poll is not fatal; the next one can recover.
+        })
+    }, 1000)
+
+    return () => window.clearInterval(timer)
+  }, [active])
+
   const start = async () => {
     setBusy(true)
     setError('')
@@ -86,7 +105,20 @@ export default function RecordingPanel() {
     }
   }
 
-  const active = status?.active ?? false
+  const remove = async (filename: string) => {
+    if (!window.confirm(`Delete ${filename}? This cannot be undone.`)) return
+
+    setDeleting(filename)
+    setError('')
+    try {
+      await api.recording.delete(filename)
+      setRecordings(await api.recording.list())
+    } catch (deleteError) {
+      setError(errorMessage(deleteError))
+    } finally {
+      setDeleting('')
+    }
+  }
 
   return (
     <section className="panel">
@@ -152,7 +184,7 @@ export default function RecordingPanel() {
           </>
         ) : (
           <span className="muted">
-            Recording starts with the next incoming line.
+            New lines are appended to the file as they arrive.
           </span>
         )}
       </div>
@@ -179,15 +211,42 @@ export default function RecordingPanel() {
         <p className="panel-note">No recordings on the server yet.</p>
       ) : (
         <ul className="recording-list">
-          {recordings.slice(0, 8).map((item) => (
-            <li key={item.filename} className="recording-item">
-              <span className="recording-name mono">{item.filename}</span>
-              <span className="recording-meta">
-                {item.format.toUpperCase()} · {formatBytes(item.size)} ·{' '}
-                {formatDateTime(item.modified)}
-              </span>
-            </li>
-          ))}
+          {recordings.map((item) => {
+            const isActive = active && item.filename === status?.filename
+            return (
+              <li key={item.filename} className="recording-item">
+                <div className="recording-info">
+                  <span className="recording-name mono">{item.filename}</span>
+                  <span className="recording-meta">
+                    {item.format.toUpperCase()} · {formatBytes(item.size)} ·{' '}
+                    {formatDateTime(item.modified)}
+                  </span>
+                </div>
+                <div className="recording-actions">
+                  <a
+                    className="button small"
+                    href={api.recording.downloadUrl(item.filename)}
+                    download={item.filename}
+                  >
+                    Download
+                  </a>
+                  <button
+                    type="button"
+                    className="button small danger"
+                    onClick={() => void remove(item.filename)}
+                    disabled={busy || deleting === item.filename || isActive}
+                    title={
+                      isActive
+                        ? 'Stop the recording before deleting it'
+                        : `Delete ${item.filename}`
+                    }
+                  >
+                    {deleting === item.filename ? 'Deleting…' : 'Delete'}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>

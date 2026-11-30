@@ -19,6 +19,7 @@ the server computer touches the hardware.
 - Live browser updates over `/ws`, including serial, recording, and replay
   status.
 - GCGUI-compatible `.crtd` and `.csv` recordings under `data/recordings/`.
+- Recording download and deletion from the browser.
 - Server-side replay with load, play, pause, stop, seek, and speed control.
 - Dashboard configuration storage under `data/configurations/`.
 - A React dashboard with server status, serial controls, recording controls,
@@ -133,6 +134,8 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 | `POST` | `/api/recording/stop` | Stop and close the active recording. |
 | `GET` | `/api/recording/status` | Active state, file name, line count. |
 | `GET` | `/api/recording/list` | List recordings on the server. |
+| `GET` | `/api/recording/download/{filename}` | Download one recording. |
+| `DELETE` | `/api/recording/{filename}` | Delete one finished recording. |
 | `GET` | `/api/replay/recordings` | List recordings available for replay. |
 | `POST` | `/api/replay/load` | Load: `{"filename": "live-....crtd"}`. |
 | `POST` | `/api/replay/start` | Start/resume: `{"speed": 1.0}`. |

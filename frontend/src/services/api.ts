@@ -186,6 +186,12 @@ export const api = {
       postJson<RecordingStatus>('/api/recording/start', { format }),
     stop: () =>
       request<RecordingStatus>('/api/recording/stop', { method: 'POST' }),
+    downloadUrl: (filename: string) =>
+      `${API_BASE_URL}/api/recording/download/${encodeURIComponent(filename)}`,
+    delete: (filename: string) =>
+      request<void>(`/api/recording/${encodeURIComponent(filename)}`, {
+        method: 'DELETE',
+      }),
   },
 
   replay: {

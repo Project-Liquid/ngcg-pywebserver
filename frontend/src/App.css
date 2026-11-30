@@ -441,12 +441,21 @@
 
 .recording-item {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
   padding: 7px 9px;
   border: 1px solid #232936;
   border-radius: 7px;
   background: #10141c;
+}
+
+.recording-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .recording-name {
@@ -456,6 +465,18 @@
 .recording-meta {
   color: #6f7890;
   font-size: 11px;
+}
+
+.recording-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.recording-actions .button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .progress-block {

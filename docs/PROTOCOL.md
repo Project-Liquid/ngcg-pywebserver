@@ -176,10 +176,12 @@ otherwise the server returns HTTP `409`.
 ### Recording
 
 ```http
-POST /api/recording/start
-POST /api/recording/stop
-GET  /api/recording/status
-GET  /api/recording/list
+POST   /api/recording/start
+POST   /api/recording/stop
+GET    /api/recording/status
+GET    /api/recording/list
+GET    /api/recording/download/{filename}
+DELETE /api/recording/{filename}
 ```
 
 Start request:
@@ -205,6 +207,11 @@ List response:
   }
 ]
 ```
+
+`GET /api/recording/download/{filename}` returns the file as an attachment.
+`DELETE /api/recording/{filename}` returns HTTP `204`. The active recording
+cannot be deleted; stop it first. Both routes accept only a bare file name
+inside `data/recordings/` with a `.crtd` or `.csv` extension.
 
 ### Replay
 

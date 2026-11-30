@@ -70,6 +70,54 @@ def test_recording_status_is_safe_when_idle(monkeypatch, tmp_path):
     assert response.json()["active"] is False
 
 
+def test_recording_download_returns_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(recording_routes.recording_manager, "directory", tmp_path)
+    path = tmp_path / "sample.crtd"
+    path.write_text(CRTD, encoding="utf-8")
+
+    response = client.get("/api/recording/download/sample.crtd")
+
+    assert response.status_code == 200
+    assert response.text == CRTD
+    assert "attachment" in response.headers["content-disposition"]
+
+
+def test_recording_delete_removes_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(recording_routes.recording_manager, "directory", tmp_path)
+    path = tmp_path / "sample.csv"
+    path.write_text("0.0, 1.0\n", encoding="utf-8")
+
+    response = client.delete("/api/recording/sample.csv")
+
+    assert response.status_code == 204
+    assert not path.exists()
+
+
+def test_recording_delete_refuses_active_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(recording_routes.recording_manager, "directory", tmp_path)
+    recording_routes.recording_manager.stop()
+    started = client.post("/api/recording/start", json={"format": "can"})
+    filename = started.json()["filename"]
+
+    response = client.delete(f"/api/recording/{filename}")
+
+    assert response.status_code == 409
+    recording_routes.recording_manager.stop()
+
+
+def test_recording_download_and_delete_reject_unsafe_names(tmp_path, monkeypatch):
+    monkeypatch.setattr(recording_routes.recording_manager, "directory", tmp_path)
+
+    download = client.get("/api/recording/download/notes.txt")
+    assert download.status_code == 422
+
+    delete = client.delete("/api/recording/notes.txt")
+    assert delete.status_code == 422
+
+    missing = client.delete("/api/recording/missing.crtd")
+    assert missing.status_code == 404
+
+
 def test_replay_routes_load_status_seek_stop(tmp_path, monkeypatch):
     monkeypatch.setattr(replay_routes.replay_manager, "directory", tmp_path)
     (tmp_path / "sample.crtd").write_text(CRTD, encoding="utf-8")

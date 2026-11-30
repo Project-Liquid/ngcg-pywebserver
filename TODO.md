@@ -16,7 +16,8 @@ multi-browser testing are still required.
 
 - FastAPI server, health check, serial manager/routes, and background reader.
 - Shared `DataManager`, `ConnectionManager`, `/ws`, and status messages.
-- `RecordingManager` and routes with compatible `.crtd`/`.csv` files.
+- `RecordingManager` and routes with compatible `.crtd`/`.csv` files,
+  including download and deletion.
 - CRTD/CSV parsers, `ReplayManager`, and replay routes.
 - `ConfigStore` and `/api/config` routes.
 - React dashboard with serial, recording, replay, and raw serial panels.

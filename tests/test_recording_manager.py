@@ -119,3 +119,30 @@ def test_resolve_rejects_path_traversal(manager):
         manager.resolve("notes.txt")
     with pytest.raises(FileNotFoundError):
         manager.resolve("missing.crtd")
+
+
+def test_delete_removes_finished_recording(manager):
+    status = manager.start("can")
+    path = Path(manager.directory) / status["filename"]
+    manager.stop()
+
+    assert manager.delete(status["filename"]) is True
+    assert not path.exists()
+
+
+def test_delete_refuses_active_recording(manager):
+    status = manager.start("can")
+
+    with pytest.raises(RecordingError, match="active recording"):
+        manager.delete(status["filename"])
+
+    assert (Path(manager.directory) / status["filename"]).exists()
+
+
+def test_delete_missing_recording_returns_false(manager):
+    assert manager.delete("missing.crtd") is False
+
+
+def test_delete_rejects_path_traversal(manager):
+    with pytest.raises(ValueError):
+        manager.delete("../secret.crtd")

@@ -29,8 +29,8 @@ function statusLabel(state: WebSocketState): string {
  * Live serial feed, ported from the original RawSerialWidget.
  *
  * This replaces the old `window.electronAPI.onSerialData(...)` usage with a
- * subscription to the FastAPI WebSocket. Recording/replay controls are not
- * ported yet because those backend services do not exist.
+ * subscription to the FastAPI WebSocket. Recording and replay both feed the
+ * same `serial_data` messages, so this widget shows either source.
  */
 export default function RawSerialWidget() {
   const [lines, setLines] = useState<SerialLine[]>([])
