@@ -135,6 +135,11 @@ def test_replay_routes_load_status_seek_stop(tmp_path, monkeypatch):
     assert seeked.status_code == 200
     assert seeked.json()["current_index"] == 1
 
+    stepped = client.post("/api/replay/step", json={"index": 0})
+    assert stepped.status_code == 200
+    assert stepped.json()["current_index"] == 0
+    assert stepped.json()["is_playing"] is False
+
     stopped = client.post("/api/replay/stop")
     assert stopped.status_code == 200
     assert stopped.json()["current_index"] == 0
@@ -186,8 +191,11 @@ def test_replay_seek_rejects_invalid_index(tmp_path, monkeypatch):
     client.post("/api/replay/load", json={"filename": "sample.crtd"})
 
     response = client.post("/api/replay/seek", json={"index": 99})
-
     assert response.status_code == 422
+
+    step_response = client.post("/api/replay/step", json={"index": 99})
+    assert step_response.status_code == 422
+
     client.post("/api/replay/stop")
 
 

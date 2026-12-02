@@ -29,6 +29,19 @@
   font-size: 14px;
 }
 
+.app-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dashboard-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .refresh-button {
   padding: 8px 14px;
   border: 1px solid #2f3646;

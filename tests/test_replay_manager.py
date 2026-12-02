@@ -139,6 +139,38 @@ async def test_seek_rejects_invalid_position(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_step_emits_message_and_pauses(tmp_path):
+    write_recording(tmp_path)
+    manager, lines = make_manager(tmp_path)
+    await manager.load("sample.crtd")
+    await manager.start(speed=100)
+
+    status = await manager.step(1)
+
+    assert status["is_playing"] is False
+    assert status["current_index"] == 1
+    assert lines[-1] == ("0.100 R11 03 04", False)
+
+
+@pytest.mark.asyncio
+async def test_step_rejects_invalid_position(tmp_path):
+    write_recording(tmp_path)
+    manager, _ = make_manager(tmp_path)
+    await manager.load("sample.crtd")
+
+    with pytest.raises(ValueError, match="outside the recording"):
+        await manager.step(99)
+
+
+@pytest.mark.asyncio
+async def test_step_without_loaded_recording_raises(tmp_path):
+    manager, _ = make_manager(tmp_path)
+
+    with pytest.raises(ReplayError, match="No recording is loaded"):
+        await manager.step(0)
+
+
+@pytest.mark.asyncio
 async def test_start_without_loaded_recording_raises(tmp_path):
     manager, _ = make_manager(tmp_path)
 

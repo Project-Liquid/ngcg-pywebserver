@@ -4,6 +4,7 @@ import {
   type SerialDataMessage,
   type WebSocketState,
 } from '../services/websocket'
+import { CLEAR_ALL_EVENT } from '../utils/clearAll'
 import './RawSerialWidget.css'
 
 const MAX_LINES = 100
@@ -12,6 +13,11 @@ interface SerialLine {
   id: number
   time: string
   data: string
+}
+
+interface RawSerialWidgetProps {
+  isRunning?: boolean
+  dataSource?: 'live' | 'log'
 }
 
 function formatTimestamp(timestamp: string): string {
@@ -32,10 +38,17 @@ function statusLabel(state: WebSocketState): string {
  * subscription to the FastAPI WebSocket. Recording and replay both feed the
  * same `serial_data` messages, so this widget shows either source.
  */
-export default function RawSerialWidget() {
+export default function RawSerialWidget({
+  isRunning = true,
+  dataSource = 'live',
+}: RawSerialWidgetProps) {
   const [lines, setLines] = useState<SerialLine[]>([])
   const [autoScroll, setAutoScroll] = useState(true)
   const [connection, setConnection] = useState<WebSocketState>(websocket.state)
+  const [replayProgress, setReplayProgress] = useState({
+    current: 0,
+    total: 0,
+  })
   const contentRef = useRef<HTMLDivElement>(null)
   const nextId = useRef(0)
 
@@ -57,12 +70,25 @@ export default function RawSerialWidget() {
       },
     )
     const unsubscribeState = websocket.onStateChange(setConnection)
+    const unsubscribeReplay = websocket.onReplayStatus((status) => {
+      setReplayProgress({
+        current: status.current_index,
+        total: status.total_messages,
+      })
+    })
     websocket.connect()
 
     return () => {
       unsubscribeData()
       unsubscribeState()
+      unsubscribeReplay()
     }
+  }, [])
+
+  useEffect(() => {
+    const handleClearAll = () => setLines([])
+    window.addEventListener(CLEAR_ALL_EVENT, handleClearAll)
+    return () => window.removeEventListener(CLEAR_ALL_EVENT, handleClearAll)
   }, [])
 
   useEffect(() => {
@@ -71,14 +97,49 @@ export default function RawSerialWidget() {
     }
   }, [lines, autoScroll])
 
+  const badgeClass =
+    dataSource === 'log'
+      ? 'replaying'
+      : connection === 'connected'
+        ? 'connected'
+        : connection === 'connecting'
+          ? 'connecting'
+          : 'disconnected'
+
   return (
     <div className="raw-serial-widget fill">
       <div className="widget-header">
         <div className="widget-name">Raw Serial Data</div>
-        <div className={`connection-status ${connection}`}>
-          {statusLabel(connection)}
+        <div className={`connection-status ${badgeClass}`}>
+          {dataSource === 'log'
+            ? isRunning
+              ? '▶ Replaying'
+              : '⏸ Paused'
+            : statusLabel(connection)}
         </div>
       </div>
+
+      {dataSource === 'log' && replayProgress.total > 0 && (
+        <div className="replay-timeline">
+          <div className="timeline-bar">
+            <div
+              className="timeline-progress"
+              style={{
+                width: `${(replayProgress.current / replayProgress.total) * 100}%`,
+              }}
+            />
+          </div>
+          <div className="timeline-info">
+            <span>
+              {replayProgress.current} / {replayProgress.total} messages
+            </span>
+            <span>
+              {((replayProgress.current / replayProgress.total) * 100).toFixed(1)}
+              %
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="raw-data-container">
         <div className="raw-data-header">
@@ -109,9 +170,13 @@ export default function RawSerialWidget() {
         <div className="raw-data-content" ref={contentRef}>
           {lines.length === 0 ? (
             <div className="no-data">
-              {connection === 'connected'
-                ? 'Listening… Waiting for serial data...'
-                : 'Waiting for the server connection...'}
+              {dataSource === 'log'
+                ? isRunning
+                  ? 'Waiting for replay data...'
+                  : 'Paused - Click Start to replay'
+                : connection === 'connected'
+                  ? 'Listening… Waiting for serial data...'
+                  : 'Waiting for the server connection...'}
             </div>
           ) : (
             lines.map((line) => (

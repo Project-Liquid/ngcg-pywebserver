@@ -143,13 +143,18 @@ function App() {
               <h1>GCGUI Web</h1>
               <p>Browser dashboard for the FastAPI serial server.</p>
             </div>
-            <button
-              type="button"
-              className="refresh-button"
-              onClick={() => void refresh()}
-            >
-              Refresh status
-            </button>
+            <div className="app-header-actions">
+              <a className="refresh-button dashboard-link" href="/dashboard">
+                Open dashboard
+              </a>
+              <button
+                type="button"
+                className="refresh-button"
+                onClick={() => void refresh()}
+              >
+                Refresh status
+              </button>
+            </div>
           </header>
 
           <section className="status-grid" aria-label="Server status">

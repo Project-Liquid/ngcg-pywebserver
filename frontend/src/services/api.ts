@@ -206,5 +206,7 @@ export const api = {
     stop: () => request<ReplayStatus>('/api/replay/stop', { method: 'POST' }),
     seek: (index: number) =>
       postJson<ReplayStatus>('/api/replay/seek', { index }),
+    step: (index: number) =>
+      postJson<ReplayStatus>('/api/replay/step', { index }),
   },
 }

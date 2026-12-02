@@ -93,3 +93,20 @@ async def seek_replay(request: SeekReplayRequest) -> dict:
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(error),
         ) from error
+
+
+@router.post("/step")
+async def step_replay(request: SeekReplayRequest) -> dict:
+    """Pause at a message index and emit that message."""
+    try:
+        return await replay_manager.step(request.index)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(error),
+        ) from error
+    except ReplayError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(error),
+        ) from error

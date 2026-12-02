@@ -138,6 +138,23 @@ class ReplayManager:
         self._notify(status)
         return status
 
+    async def step(self, index: int) -> dict:
+        """Pause at an index and emit that message so widgets update."""
+        if not self._messages:
+            raise ReplayError("No recording is loaded")
+        if index < 0 or index >= len(self._messages):
+            raise ValueError("Replay position is outside the recording")
+
+        await self._cancel_task()
+        self._playing = False
+        self._completed = False
+        self._index = index
+        self.line_sink(self._messages[index].line, record=False)
+
+        status = self.status()
+        self._notify(status)
+        return status
+
     async def shutdown(self) -> None:
         """Stop the replay loop during server shutdown without broadcasting."""
         await self._cancel_task()

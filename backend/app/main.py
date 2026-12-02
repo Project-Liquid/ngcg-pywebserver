@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes.config import router as config_router
 from app.api.routes.recording import router as recording_router
@@ -52,11 +53,26 @@ async def health():
     return {"status": "ok"}
 
 
+class SPAStaticFiles(StaticFiles):
+    """Serve ``index.html`` for client-side routes such as ``/dashboard``."""
+
+    async def get_response(self, path: str, scope):
+        if path == "ws" or path.startswith(("api/", "ws/")):
+            raise StarletteHTTPException(status_code=404)
+
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 404:
+                raise
+            return await super().get_response("index.html", scope)
+
+
 # Serve the built React app when it exists. During development, Vite serves the
 # frontend and proxies /api and /ws to this server instead.
 if FRONTEND_DIST.is_dir():
     app.mount(
         "/",
-        StaticFiles(directory=Path(FRONTEND_DIST), html=True),
+        SPAStaticFiles(directory=Path(FRONTEND_DIST), html=True),
         name="frontend",
     )
