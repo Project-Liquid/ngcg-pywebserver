@@ -675,14 +675,25 @@ except RecordingError as error:
     print(f"Could not start: {error}")
 ```
 
-### `recording_manager.stop()`
+### `recording_manager.stop(name=None)`
 
-Stops the active recording and returns the final status.
+Stops the active recording and returns the final status. Pass a `name` to
+rename the finished file; leave it out to keep the timestamp name.
 
 ```python
 status = recording_manager.stop()
-print(status["filename"])
+print(status["saved_as"])  # live-2026-12-02T10-00-00-000Z.crtd
 ```
+
+```python
+status = recording_manager.stop("qualifying-run")
+print(status["saved_as"])  # qualifying-run.crtd
+```
+
+The name is a file name, not a path. A supplied `.crtd` or `.csv` extension is
+replaced to match the recording format. Existing files are never overwritten;
+the manager adds `-2`, `-3`, and so on. If the name is unsafe, the original
+timestamp file is kept and `status["error"]` explains why.
 
 ### `recording_manager.record_line(line)`
 
@@ -1273,6 +1284,10 @@ curl -X POST http://127.0.0.1:8000/api/recording/start \
   -H 'Content-Type: application/json' \
   -d '{"format": "can"}'
 curl -X POST http://127.0.0.1:8000/api/recording/stop
+# Or name the finished file:
+curl -X POST http://127.0.0.1:8000/api/recording/stop \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "qualifying-run"}'
 curl http://127.0.0.1:8000/api/recording/status
 curl http://127.0.0.1:8000/api/recording/list
 curl -OJ http://127.0.0.1:8000/api/recording/download/live-example.crtd
