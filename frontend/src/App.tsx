@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import KeyButtonWidget from './components/KeyButtonWidget'
-import KeySendWidget from './components/KeySendWidget'
-import ParsedDataPreview from './components/ParsedDataPreview'
 import RawSerialWidget from './components/RawSerialWidget'
 import RecordingPanel from './components/RecordingPanel'
 import ReplayPanel from './components/ReplayPanel'
-import SendWidget from './components/SendWidget'
 import SerialPanel from './components/SerialPanel'
 import { CanProcProvider } from './components/parsers/canproc'
 import { CsvProcProvider } from './components/parsers/csvproc'
@@ -17,12 +13,6 @@ import './App.css'
 type HealthState = 'checking' | 'online' | 'offline'
 type SerialState = 'checking' | 'connected' | 'disconnected' | 'unknown'
 
-const DEMO_KEY_BUTTON = {
-  id: 'demo-key-button',
-  name: 'Demo key (sends A)',
-  sendMessage: 'A',
-  toggleEnabled: true,
-}
 
 interface StatusCardProps {
   title: string
@@ -192,22 +182,16 @@ function App() {
           <section className="workspace" aria-label="Controls">
             <div className="workspace-column">
               <SerialPanel />
-              <RecordingPanel />
             </div>
             <div className="workspace-column">
+              <RecordingPanel />
               <ReplayPanel />
             </div>
           </section>
 
           <section className="monitor" aria-label="Raw serial data">
             <RawSerialWidget />
-          </section>
 
-          <section className="widget-dock" aria-label="Serial widgets">
-            <SendWidget />
-            <KeySendWidget />
-            <KeyButtonWidget shape={DEMO_KEY_BUTTON} />
-            <ParsedDataPreview />
           </section>
 
           <footer className="app-footer">
