@@ -15,6 +15,7 @@ from app.api.routes.replay import router as replay_router
 from app.api.routes.serial import router as serial_router
 from app.api.routes.serial import serial_manager
 from app.api.websocket import router as websocket_router
+from app.pages.routes import router as pages_router
 from app.paths import PROJECT_ROOT, ensure_data_dirs
 from app.services.broadcast_manager import manager as broadcast_manager
 from app.services.recording_manager import recording_manager
@@ -45,6 +46,7 @@ app.include_router(serial_router)
 app.include_router(recording_router)
 app.include_router(replay_router)
 app.include_router(config_router)
+app.include_router(pages_router)
 app.include_router(websocket_router)
 
 

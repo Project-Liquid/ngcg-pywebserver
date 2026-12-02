@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Body, HTTPException, status
+from fastapi import APIRouter, Body, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.hardware.serial_manager import SerialManager
@@ -76,6 +76,14 @@ def get_status() -> bool:
 def get_info() -> dict:
     """Return connection details for the frontend status display."""
     return serial_manager.status()
+
+
+@router.get("/recent")
+def get_recent(
+    limit: int = Query(default=50, ge=1, le=500),
+) -> list[dict[str, str]]:
+    """Return the most recent raw serial lines held in memory."""
+    return data_manager.recent_lines(limit)
 
 
 @router.post("/connect")

@@ -2,6 +2,11 @@
 
 React + TypeScript + Vite dashboard for the GCGUI FastAPI server.
 
+The React app owns the interactive dashboard at `/dashboard` and the status
+homepage at `/`. FastAPI can also serve plain Python/Jinja2 pages such as
+`/example`; those are not part of this Vite build. See
+[`../docs/PYTHON_PAGES.md`](../docs/PYTHON_PAGES.md).
+
 ## Development
 
 ```bash
@@ -15,6 +20,10 @@ first:
 ```bash
 uv run uvicorn app.main:app --app-dir backend --reload
 ```
+
+During development, open `/dashboard` on the Vite port. Open Python-rendered
+pages such as `/example` on the backend port (`http://127.0.0.1:8000/example`),
+because Vite only serves this React application.
 
 ## Production build
 
@@ -35,20 +44,29 @@ pnpm build
 
 ## Structure
 
+- `src/main.tsx` — picks the dashboard when the path starts with `/dashboard`;
+  otherwise renders the status homepage.
+- `src/App.tsx` — status homepage with serial, recording, and replay panels.
+- `src/pages/Dashboard.jsx` — full dashboard: layout, data source, recording,
+  replay, config save/load, shortcuts, and context menu.
+- `src/components/ControlBar.jsx` — dashboard toolbar (ports, recording,
+  replay, data source, layout lock).
+- `src/components/Editor.jsx` — canvas pan, zoom, drag, resize, and grid.
+- `src/components/Palette.jsx` — add-widget menu.
+- Dashboard widgets:
+  - `NumberWidget.jsx`, `BitfieldWidget.jsx`, `DischargeCalcWidget.jsx`
+  - `LinePlotWidget.jsx`, `FullHistoryGraph.jsx`
+  - `RawSerialWidget.tsx`, `BrowserWidget.jsx`, `RadioWidget.jsx`
+  - `SendWidget.jsx`, `KeySendWidget.jsx`, `KeyButtonWidget.jsx`
+- `src/components/parsers/` — browser-side CAN/CRTD and CSV parsers.
 - `src/components/SerialPanel.tsx` — port selection, connect/disconnect, send.
 - `src/components/RecordingPanel.tsx` — CAN/CRTD or CSV recording, download,
   and delete.
 - `src/components/ReplayPanel.tsx` — load, play, pause, seek, and speed.
-- `src/components/RawSerialWidget.tsx` — live raw line feed.
-- `src/components/SendWidget.jsx` — send typed messages through the server.
-- `src/components/KeySendWidget.jsx` — stream keystrokes to the serial port.
-- `src/components/KeyButtonWidget.jsx` — send one configured message per press.
-- `src/components/ParsedDataPreview.jsx` — shows the latest parsed CAN/CSV data.
-- `src/components/parsers/` — browser-side CAN/CRTD and CSV parsers.
 - `src/hooks/useSerialConnection.ts` — live serial connected/disconnected state.
 - `src/services/api.ts` — typed HTTP client.
 - `src/services/websocket.ts` — `/ws` client and typed message listeners.
-- `src/utils/serialSend.js` — payload formatting for the send widgets.
-- `src/utils/format.ts` — byte, date, and duration formatting.
+- `src/utils/` — serial formatting, config, parser helpers, and widget math.
 
 The protocol is documented in [`../docs/PROTOCOL.md`](../docs/PROTOCOL.md).
+Python pages are documented in [`../docs/PYTHON_PAGES.md`](../docs/PYTHON_PAGES.md).

@@ -131,3 +131,50 @@ def test_handle_line_can_skip_recording_for_replay():
     manager.handle_line("replayed\r\n", record=False)
 
     assert recorder.lines == []
+
+
+def test_recent_lines_returns_latest_messages_in_order():
+    manager = DataManager()
+
+    manager.handle_line("one")
+    manager.handle_line("two")
+    manager.handle_line("three")
+
+    assert [message["data"] for message in manager.recent_lines(2)] == [
+        "two",
+        "three",
+    ]
+
+
+def test_recent_lines_can_return_everything_or_nothing():
+    manager = DataManager()
+
+    manager.handle_line("one")
+    manager.handle_line("two")
+
+    assert len(manager.recent_lines()) == 2
+    assert manager.recent_lines(0) == []
+    assert manager.recent_lines(-1) == []
+
+
+def test_recent_lines_is_bounded_by_history_size():
+    manager = DataManager(history_size=2)
+
+    manager.handle_line("one")
+    manager.handle_line("two")
+    manager.handle_line("three")
+
+    assert [message["data"] for message in manager.recent_lines(10)] == [
+        "two",
+        "three",
+    ]
+
+
+def test_recent_lines_returns_copies():
+    manager = DataManager()
+    manager.handle_line("one")
+
+    first = manager.recent_lines()
+    first[0]["data"] = "changed"
+
+    assert manager.recent_lines()[0]["data"] == "one"

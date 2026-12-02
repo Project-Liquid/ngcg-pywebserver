@@ -147,6 +147,9 @@ function App() {
               <a className="refresh-button dashboard-link" href="/dashboard">
                 Open dashboard
               </a>
+              <a className="refresh-button" href="/example">
+                Python example
+              </a>
               <button
                 type="button"
                 className="refresh-button"

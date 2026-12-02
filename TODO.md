@@ -27,6 +27,9 @@ project before. Follow it slowly; nothing here is a race.
 | **Server** | The backend running and waiting for browser requests. |
 | **Serial port** | The cable connection to the Arduino/CAN device. |
 | **Endpoint** | A URL the server answers, such as `/api/health`. |
+| **Route** | A Python function that answers one URL. |
+| **Template** | An HTML file with placeholders that Python fills in. |
+| **Jinja2** | The small template language used inside those HTML files. |
 | **WebSocket** | A live connection that lets the server push new lines to the page. |
 | **Recording** | A saved file of incoming serial lines. |
 | **Replay** | Playing a recording back through the same live data path. |
@@ -86,40 +89,46 @@ widget code, but errors are not.
 - If a section feels confusing, read the table above again. You do not need to
   understand the whole project before doing one small task.
 
-## Current status (2026-11-30)
+## Current status (2026-12-02)
 
-The first milestone is implemented, and the live → record → replay workflow
-works in code, automated tests, and a local smoke test. Real hardware and
-multi-browser testing are still required.
+The live → record → replay workflow and the full dashboard work in code,
+automated tests, and local smoke tests. Real hardware and multi-browser
+testing are still required.
 
-The previous migration step is also finished: the Send, Key Send, and Key
-Button widgets now call the Python server instead of Electron, and the CAN/CSV
-parsers now read live/replayed lines from the shared WebSocket.
+The original Electron widgets are now ported: Number, Bitfield, Discharge
+Calc, Line Plot, Raw Serial, Browser, CAN Interpreter, Radio, Send, Key Send,
+and Key Button. The dashboard at `/dashboard` includes the palette, drag and
+resize, pan and zoom, layout lock, properties editing, configuration save/load,
+and the full-history replay graph.
+
+Python-rendered pages are also supported. The example at `/example` shows how
+to read recording status and recent raw serial data directly from backend
+services.
 
 **Working now**
 
 - FastAPI server, health check, serial manager/routes, and background reader.
 - Shared `DataManager`, `ConnectionManager`, `/ws`, and status messages.
-- `RecordingManager` and routes with compatible `.crtd`/`.csv` files,
-  including download and deletion.
-- CRTD/CSV parsers, `ReplayManager`, and replay routes.
+- Recording via `RecordingManager`, with compatible `.crtd`/`.csv` files,
+  listing, download, and deletion.
+- CRTD/CSV parsers, `ReplayManager`, and replay routes including `step`.
 - `ConfigStore` and `/api/config` routes.
-- React dashboard with serial, recording, replay, and raw serial panels.
-- Migrated Send, Key Send, and Key Button widgets backed by `api.serial.send`.
-- Browser-side CAN/CRTD and CSV parsers fed by the WebSocket, plus a small
-  parsed-data preview on the main page.
-- 118 backend tests, ruff, frontend lint/build, and a WebSocket replay smoke
-  test.
+- Full React dashboard at `/dashboard`, plus the status homepage at `/`.
+- Browser-side CAN/CRTD and CSV parsers fed by the WebSocket.
+- Recent-line buffer and `GET /api/serial/recent` for pages and scripts.
+- Python/Jinja2 example page at `/example`, with a complete beginner guide in
+  [`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md).
+- 133 backend tests, ruff, frontend lint/build, and Chromium smoke tests for
+  the dashboard and replay.
 
 **Next up**
 
 1. Plug in a real serial device and run the checklist in section 10.1.
 2. Open two browsers and verify section 10.2.
-3. Finish moving the remaining visual widgets and the layout editor (5.1, 5.2).
-4. Add a configuration UI so layouts can be loaded and saved in the browser
-   (9.1).
-5. Add authentication and access control before using it on a shared network
+3. Add authentication and access control before using it on a shared network
    (11.4).
+4. Decide whether any new pages should be Python-rendered or React-rendered;
+   see section 14.
 
 ## 2. Get a tiny server running before doing complicated things
 
@@ -223,6 +232,8 @@ Initial API design:
 |---|---|---|
 | `GET` | `/api/serial/ports` | List available serial ports. |
 | `GET` | `/api/serial/status` | Get current connection status. |
+| `GET` | `/api/serial/info` | Get port, baud rate, and last error. |
+| `GET` | `/api/serial/recent` | Get recent raw lines (newest last). |
 | `POST` | `/api/serial/connect` | Connect to a selected port. |
 | `POST` | `/api/serial/disconnect` | Disconnect. |
 | `POST` | `/api/serial/send` | Send data to the device. |
@@ -309,60 +320,34 @@ The browser may also send commands over the socket, but use HTTP POST routes for
 
 ## 5. Preserve the existing React frontend
 
-### [ ] 5.1 Bring over the existing frontend
+### [x] 5.1 Bring over the existing frontend
 
-The existing GCGUI uses React and Vite. The new application can still use
-React and Vite; Electron is not required for those.
+The existing GCGUI uses React and Vite. The new application still uses React
+and Vite; Electron is not required for those.
 
 The old source lives in the root `src/` folder. It is a **reference copy**, not
 part of the running app. The running app lives in `frontend/src/`.
 
-**Already copied and working**
+All widgets and helpers that are needed at runtime now live in
+`frontend/src/`:
 
-- Send, Key Send, and Key Button widgets.
+- The full dashboard page (`pages/Dashboard.jsx`).
+- Every old visual widget, including the Browser and Radio widgets.
+- The palette, layout editor, properties editor, and full-history graph.
 - The CAN/CRTD and CSV parser providers.
-- `serialSend.js` (the small helper the send widgets use).
-- A `useSerialConnection` hook that tells widgets whether the port is open.
+- The dashboard stylesheet (`Dashboard.css`) and widget-specific CSS.
+- Math, configuration, parser, and formatting helpers in `utils/`.
 
-**Still to copy**
-
-- `NumberWidget.jsx`
-- `BitfieldWidget.jsx`
-- `DischargeCalcWidget.jsx`
-- `LinePlotWidget.jsx`
-- `FullHistoryGraph.jsx`
-- `BrowserWidget.jsx` (and its CSS file)
-- `RadioWidget.jsx` (and its CSS file)
-- `CsvAliasEditor.jsx`, `FormulaPreview.jsx`, `Palette.jsx`, `Editor.jsx`
-- The math helpers those widgets need from `src/utils/`
-- The dashboard stylesheet (`src/App.css`) if you build the full grid
-- The example dashboard files in `src/assets/examples/`
-
-Do **not** copy the old `App.jsx`, `ControlBar.jsx`, or `electron/` files
-without changing them. They still expect Electron and a desktop window.
-
-**How to move one widget (repeat until the list is empty)**
-
-1. Copy one file from `src/components/` to `frontend/src/components/`.
-2. Open the new copy and look for `window.electronAPI`. If you see it, stop and
-   replace it using the patterns in section 5.3.
-3. If the file imports `../App.css`, change that import to the stylesheet you
-   decide to use in `frontend/src/` (for now, keep widget-specific CSS files).
-4. Add the widget to the `widget-dock` section in `frontend/src/App.tsx` so you
-   can see it in the browser.
-5. Run `pnpm -C frontend lint` and `pnpm -C frontend build`. Fix errors before
-   moving on.
-6. Open the page, connect a device (or replay a file), and confirm the widget
-   updates.
+The old `src/` copy is kept only as a migration reference and can be deleted
+once nobody needs to compare against it.
 
 **Done when:** Every widget you want to keep lives in `frontend/src/`, has no
-`window.electronAPI` calls, and appears on the page.
+`window.electronAPI` calls, and appears on the page. ✅ This is now true.
 
-### [ ] 5.2 Keep the widgets whenever possible
+### [x] 5.2 Keep the widgets whenever possible
 
-The existing widgets are mostly frontend code. They should not need to know
-how the serial cable works. Our job is to change where the data comes from,
-not redesign every widget.
+The existing widgets are mostly frontend code. They do not need to know how
+the serial cable works; they receive data from the shared parser providers.
 
 Migration checklist:
 
@@ -370,24 +355,22 @@ Migration checklist:
 - [x] `KeySendWidget.jsx`
 - [x] `KeyButtonWidget.jsx`
 - [x] `RawSerialWidget` (the new TypeScript version in `frontend/src/`)
-- [ ] `NumberWidget.jsx`
-- [ ] `BitfieldWidget.jsx`
-- [ ] `DischargeCalcWidget.jsx`
-- [ ] `LinePlotWidget.jsx`
-- [ ] `FullHistoryGraph.jsx`
-- [ ] `BrowserWidget.jsx`
-- [ ] `RadioWidget.jsx`
-- [ ] `Palette.jsx`
-- [ ] `Editor.jsx`
-- [ ] `ControlBar.jsx` (probably replace it with the existing Serial,
-      Recording, and Replay panels instead of copying it)
+- [x] `NumberWidget.jsx`
+- [x] `BitfieldWidget.jsx`
+- [x] `DischargeCalcWidget.jsx`
+- [x] `LinePlotWidget.jsx`
+- [x] `FullHistoryGraph.jsx`
+- [x] `BrowserWidget.jsx`
+- [x] `RadioWidget.jsx`
+- [x] `Palette.jsx`
+- [x] `Editor.jsx`
+- [x] `ControlBar.jsx` (adapted for web recording, replay, and data source)
 
-The three send widgets and the raw serial feed are already visible on the main
-page. The remaining widgets need the layout editor and stylesheet work from
-5.1, so they are safe to do one at a time.
+All of these are available on the dashboard at `/dashboard`. The status
+homepage keeps the simpler Serial, Recording, and Replay panels.
 
 **Done when:** The useful widgets from the old app are visible and update from
-live or replayed data.
+live or replayed data. ✅ This is now true.
 
 ### [x] 5.3 Replace `window.electronAPI`
 
@@ -565,6 +548,7 @@ Suggested routes:
 | `POST` | `/api/replay/stop` | Stop. |
 | `GET` | `/api/replay/status` | Get current replay state. |
 | `POST` | `/api/replay/seek` | Move to a selected position. |
+| `POST` | `/api/replay/step` | Pause at a position and emit that line. |
 
 **Security note:** Do not let a browser submit an arbitrary filesystem path and make the server open it. The server should accept a recording ID or a file selected from its own recordings directory.
 
@@ -574,37 +558,23 @@ Suggested routes:
 
 ## 9. Configurations and dashboard layouts
 
-### [ ] 9.1 Preserve the existing configuration format
+### [x] 9.1 Preserve the existing configuration format
 
 A **dashboard configuration** is a JSON file that remembers which widgets are
 on the page, where they sit, and how big they are. It does not contain serial
 data; it only describes the layout.
 
 The old examples are in `src/assets/examples/` (`simple_pitwall.json`,
-`test-config.json`, and others). The server already saves new files under
+`test-config.json`, and others). New files are saved under
 `data/configurations/`.
 
-**What to build**
-
-1. Copy one old example into `data/configurations/` and confirm the server can
-   list it with `GET /api/config`.
-2. Look at `src/utils/config.js` to see the shape: `version`, `shapes`, and
-   `view` (`panX`, `panY`, `zoom`).
-3. Add a small configuration panel to the browser. It needs:
-   - a list of saved configurations,
-   - a “Save layout” button with a name box,
-   - a “Load layout” button,
-   - a “Delete” button with a confirmation.
-4. When saving or loading, call the existing `/api/config` routes. Do not let
-   the browser send a filesystem path.
-5. Keep the old JSON field names so old files still load.
-
-**Beginner tip:** use <http://127.0.0.1:8000/docs> to try `GET /api/config`
-and `POST /api/config` by hand before writing any React code. The docs page
-has a “Try it out” button for each route.
+The dashboard now supports load, save, and delete. It keeps the old JSON shape:
+`version`, `shapes`, and `view` (`panX`, `panY`, `zoom`). Old example layouts
+can be loaded, edited, and saved again. The browser sends only a configuration
+name to `/api/config`, never a filesystem path.
 
 **Done when:** An existing example layout can be loaded, edited, saved, and
-loaded again from the browser.
+loaded again from the browser. ✅ This is now true.
 
 ### [x] 9.2 Decide where configurations live
 
@@ -815,14 +785,57 @@ read the hardware and send its data to a web browser over the network.**
 
 - [x] Send, Key Send, and Key Button widgets.
 - [x] CAN/CRTD and CSV parsers running in the browser.
-- [ ] Number, bitfield, plot, browser, and radio widgets.
-- [ ] The layout editor, palette, and saved dashboard configurations.
+- [x] Number, bitfield, plot, browser, and radio widgets.
+- [x] The layout editor, palette, and saved dashboard configurations.
 
 ### Milestone 4 — share it safely
 
 - [ ] Test with real hardware and two browsers.
 - [ ] Use it over Wi-Fi or a phone hotspot.
 - [ ] Add a login/access code and read-only viewers.
+
+---
+
+## 14. Python-rendered pages (optional)
+
+React is still the right choice for the interactive dashboard. Python pages
+are a good fit for simple reports, tables, settings forms, recording browsers,
+and diagnostics where server-side data is enough.
+
+### [x] 14.1 Add Python page support
+
+FastAPI already serves the React app. We added a normal FastAPI router and
+Jinja2 templates before the static mount, so Python pages and React pages can
+coexist:
+
+- Routes: `backend/app/pages/routes.py`
+- Templates: `backend/app/templates/`
+- Example URL: <http://127.0.0.1:8000/example>
+
+### [x] 14.2 Add an example page
+
+The example page contains lorem ipsum, a live recording-status card, a serial
+connection card, a recent raw-serial-data table, and a small live WebSocket
+feed.
+
+It demonstrates two kinds of reads:
+
+1. `recording_manager.status()` — a direct backend function call.
+2. `get_raw_serial_data(25)` — a helper that returns recent raw lines from
+   `data_manager.recent_lines()`.
+
+### [x] 14.3 Document every call
+
+[`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md) now contains:
+
+- a step-by-step “create your first page” procedure,
+- a step-by-step “fetch information” procedure,
+- a code snippet for every serial, recording, replay, configuration, parser,
+  broadcast, path, HTTP, and WebSocket call,
+- common mistakes and testing advice.
+
+**Done when:** A beginner can add `/reports`, read backend data, and open the
+page without touching React. ✅ This is now true for the example page.
 
 ---
 

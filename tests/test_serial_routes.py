@@ -178,3 +178,45 @@ def test_send_raw_returns_409_when_not_connected(monkeypatch):
 
     assert response.status_code == 409
     assert response.json() == {"detail": "No serial port is connected"}
+
+
+def test_recent_serial_endpoint(monkeypatch):
+    calls = []
+
+    def fake_recent(limit):
+        calls.append(limit)
+        return [
+            {
+                "type": "serial_data",
+                "timestamp": "2026-01-01T12:00:00Z",
+                "data": "hello",
+            }
+        ]
+
+    monkeypatch.setattr(serial.data_manager, "recent_lines", fake_recent)
+
+    response = client.get("/api/serial/recent?limit=5")
+
+    assert response.status_code == 200
+    assert response.json()[0]["data"] == "hello"
+    assert calls == [5]
+
+
+def test_recent_serial_endpoint_uses_default_limit(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        serial.data_manager,
+        "recent_lines",
+        lambda limit: calls.append(limit) or [],
+    )
+
+    response = client.get("/api/serial/recent")
+
+    assert response.status_code == 200
+    assert calls == [50]
+
+
+def test_recent_serial_endpoint_rejects_bad_limit():
+    response = client.get("/api/serial/recent?limit=0")
+
+    assert response.status_code == 422

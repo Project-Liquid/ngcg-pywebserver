@@ -7,10 +7,12 @@ broadcasts every incoming line to React browsers over a WebSocket. Phones,
 laptops, and tablets on the same network can watch the same live session; only
 the server computer touches the hardware.
 
-> **Status:** The core workflow works end to end: connect to a serial port,
-> read lines, record them, load a recording, replay it, and display the data in
-> a browser. The send widgets and browser-side CAN/CSV parsers have been
-> migrated; the original widget grid and layout editor are still pending. See
+> **Status:** The core workflow and the full dashboard work end to end:
+> connect to a serial port, read lines, record them, load a recording, replay
+> it, and display the data in a browser. The original widget grid, palette,
+> layout editor, and configuration save/load are available at `/dashboard`.
+> Simple Python-rendered pages can live beside the React app; see
+> [`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md). See
 > [What works](#what-works) and [`TODO.md`](TODO.md).
 
 ## What works
@@ -21,23 +23,27 @@ the server computer touches the hardware.
   status.
 - GCGUI-compatible `.crtd` and `.csv` recordings under `data/recordings/`.
 - Recording download and deletion from the browser.
-- Server-side replay with load, play, pause, stop, seek, and speed control.
+- Server-side replay with load, play, pause, stop, seek, step, and speed
+  control.
 - Dashboard configuration storage under `data/configurations/`.
-- A React dashboard with server status, serial controls, recording controls,
-  replay controls, and a raw serial feed.
-- Migrated Send, Key Send, and Key Button widgets that write through the
-  server instead of Electron.
+- The full React dashboard at `/dashboard`: all original widgets, palette,
+  drag/resize, pan/zoom, layout lock, properties editing, keyboard shortcuts,
+  and configuration save/load.
+- A Python-rendered example page at `/example` that reads recording status and
+  recent raw serial data directly from backend services.
+- A small recent-line buffer plus `GET /api/serial/recent`, so HTML pages and
+  scripts can read raw data without opening the WebSocket.
 - Browser-side CAN/CRTD and CSV parsers fed by live and replayed WebSocket
-  data, with a small parsed-data preview on the main page.
-- Optional single-server deployment: FastAPI serves the built React app.
+  data.
+- Optional single-server deployment: FastAPI serves both the built React app
+  and the Python pages.
 
-## Not migrated yet
+## Still to do
 
-- The full original dashboard (widget grid, palette, layout editor).
-- Number, bitfield, plot, browser, and radio widgets from the old app.
-- Loading/saving dashboard layouts from the browser UI.
 - Authentication or read-only viewer accounts.
 - Real-hardware testing across adapters and a multi-browser soak test.
+- The Browser widget uses an iframe, so sites that block embedding with
+  `X-Frame-Options` or CSP cannot be displayed (Electron's `<webview>` could).
 
 ## Architecture
 
@@ -51,13 +57,14 @@ Arduino / CAN adapter / serial device
         - RecordingManager -> data/recordings/
         - ReplayManager -> same live data path
         - ConnectionManager -> WebSocket clients
+        - Jinja2 pages -> server-rendered HTML
                  |
               Network
                  |
-   +-------------+-------------+
-   |             |             |
- Phone         Laptop        Tablet
-        React dashboard in a browser
+   +-------------+-------------+-------------+
+   |             |             |             |
+ Phone         Laptop        Tablet       Python page
+        React dashboard in a browser      in a browser
 ```
 
 The serial port is exclusive. Close the Arduino IDE Serial Monitor or any
@@ -83,8 +90,10 @@ pnpm -C frontend build
 uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000>. Interactive API documentation is at
-<http://127.0.0.1:8000/docs>.
+Open <http://127.0.0.1:8000> for the status homepage,
+<http://127.0.0.1:8000/dashboard> for the full dashboard, and
+<http://127.0.0.1:8000/example> for the Python-rendered example page.
+Interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
 The server serves `frontend/dist/` only if it exists when the server starts.
 After rebuilding the frontend, restart the server.
@@ -105,6 +114,11 @@ pnpm -C frontend dev
 
 Open the URL Vite prints (normally <http://127.0.0.1:5173>). Vite proxies
 `/api` and `/ws` to FastAPI, so no CORS configuration is needed.
+
+Python-rendered pages are served by FastAPI, not by Vite. During development,
+open them directly on the backend, for example
+<http://127.0.0.1:8000/example>. If you open `/example` on the Vite port, Vite
+may serve the React app instead.
 
 ## Data directory
 
@@ -131,6 +145,7 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 | `GET` | `/api/serial/ports` | List serial device names. |
 | `GET` | `/api/serial/status` | `true` when a port is open. |
 | `GET` | `/api/serial/info` | Connected state, port, baud rate, last error. |
+| `GET` | `/api/serial/recent` | Recent raw lines, newest last: `?limit=50`. |
 | `POST` | `/api/serial/connect` | Connect: `{"port": "...", "baudrate": 115200}`. |
 | `POST` | `/api/serial/disconnect` | Close the serial port. |
 | `POST` | `/api/serial/send` | Send ASCII text: `{"data": "..."}`. |
@@ -148,6 +163,7 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 | `POST` | `/api/replay/stop` | Stop and return to the beginning. |
 | `GET` | `/api/replay/status` | Position, message count, speed, state. |
 | `POST` | `/api/replay/seek` | Move to `{"index": 42}`. |
+| `POST` | `/api/replay/step` | Pause at `{"index": 42}` and emit that line. |
 | `GET` | `/api/config` | List saved dashboard configurations. |
 | `GET` | `/api/config/{name}` | Load one configuration. |
 | `POST` | `/api/config` | Save `{"name": "...", "config": {...}}`. |
@@ -155,6 +171,20 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 
 The WebSocket endpoint is `/ws`. Message shapes and examples are documented in
 [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+
+## Python pages
+
+Not every page needs React. FastAPI can render HTML with Jinja2, and a Python
+page can call the shared backend services directly instead of making HTTP
+requests to itself.
+
+- Example page: <http://127.0.0.1:8000/example>
+- Source: `backend/app/pages/routes.py` and `backend/app/templates/`
+- Beginner guide: [`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md)
+
+The guide starts with “create your first page,” then explains how to fetch
+serial, recording, replay, configuration, parser, and WebSocket information,
+with a code snippet for every available call.
 
 ## Recording formats
 
@@ -233,18 +263,28 @@ project-root/
 │   │   ├── recording_manager.py
 │   │   ├── replay_manager.py
 │   │   └── config_manager.py
+│   ├── pages/                  # Python-rendered page routes
+│   │   └── routes.py
+│   ├── templates/              # Jinja2 HTML templates
+│   │   ├── base.html
+│   │   └── example.html
 │   └── api/
 │       ├── routes/             # serial, recording, replay, config
 │       └── websocket.py
 ├── frontend/src/
-│   ├── components/             # control panels, raw feed, migrated widgets
+│   ├── pages/Dashboard.jsx     # full widget dashboard at /dashboard
+│   ├── components/             # dashboard widgets and control panels
+│   │   ├── Editor.jsx          # pan, zoom, drag, resize
+│   │   ├── Palette.jsx         # add-widget menu
 │   │   └── parsers/            # browser-side CAN/CRTD and CSV parsers
 │   ├── hooks/                  # shared React hooks
 │   ├── services/               # HTTP and WebSocket clients
-│   └── utils/                  # formatting and serial helpers
+│   └── utils/                  # formatting, config, and math helpers
 ├── data/                       # runtime recordings and configurations
 ├── tests/
-├── docs/PROTOCOL.md
+├── docs/
+│   ├── PROTOCOL.md
+│   └── PYTHON_PAGES.md
 ├── TODO.md
 └── README.md
 ```
@@ -279,17 +319,28 @@ WebSocket support. The Vite dev proxy already does this.
 Only lines with a numeric timestamp and valid data are replayed. Check the
 recording format against the examples above.
 
+**`/example` shows the React homepage instead of the Python page.**
+You are probably using the Vite dev server (`:5173`). Python pages are served
+by FastAPI; open <http://127.0.0.1:8000/example> instead.
+
+**A Python page raises a “TemplateNotFound” error.**
+Check that the template is inside `backend/app/templates/`, that the file name
+in `TemplateResponse(...)` matches exactly, and that the event loop is current
+when using Jinja2. Restart the backend after adding a new template.
+
 ## Migration notes
 
 - **Preserved:** recording file names, headers, extensions, line contents,
   replay timing behavior, and the existing CRTD/CSV data formats.
 - **Replaced:** Electron IPC, the Electron serial stack, filesystem recording,
   and replay with FastAPI services and routes.
-- **Migrated:** Send, Key Send, Key Button, and the CAN/CSV parser providers.
-  They now use `api.serial.send`, `useSerialConnection`, and the shared
-  WebSocket client instead of `window.electronAPI`.
-- **Pending:** the original React widget grid, remaining visual widgets, and
-  layout editor, which still live in `src/` as a reference.
+- **Migrated:** the full original dashboard, including all widgets, the
+  palette, layout editor, configuration save/load, and the Browser widget.
+  Electron `<webview>` was replaced with an iframe.
+- **Added:** Python-rendered pages with Jinja2, plus a recent-line buffer and
+  `/api/serial/recent` for pages that need raw data on first render.
+- **Pending:** authentication, read-only viewer accounts, and real-hardware
+  soak testing.
 
 See [`TODO.md`](TODO.md) for the detailed build plan and remaining work.
 

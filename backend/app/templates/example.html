@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Example Python page · GCGUI Web{% endblock %}
+
+{% block content %}
+  <h1>Example Python page</h1>
+  <p class="lead">
+    Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere,
+    justo at faucibus pretium, nibh arcu vulputate lectus, vitae consequat
+    nulla erat non sem. This page is rendered by Python, not React. It reads
+    live values from the same backend services that power the dashboard.
+  </p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="recording-title">
+      <h2 id="recording-title">Recording status</h2>
+      <p class="muted">
+        This card calls <code>recording_manager.status()</code> while the page
+        is being rendered.
+      </p>
+      <dl class="facts">
+        <dt>Active</dt>
+        <dd>
+          {% if recording.active %}
+            <span class="pill warn">recording</span>
+          {% else %}
+            <span class="pill">idle</span>
+          {% endif %}
+        </dd>
+        <dt>File</dt>
+        <dd>{{ recording.filename or "—" }}</dd>
+        <dt>Format</dt>
+        <dd>{{ recording.format or "—" }}</dd>
+        <dt>Started</dt>
+        <dd>{{ recording.started_at or "—" }}</dd>
+        <dt>Lines</dt>
+        <dd>{{ recording.line_count }}</dd>
+        <dt>Error</dt>
+        <dd>{{ recording.error or "—" }}</dd>
+      </dl>
+    </section>
+
+    <section class="card" aria-labelledby="serial-title">
+      <h2 id="serial-title">Serial connection</h2>
+      <p class="muted">
+        This card calls <code>serial_manager.status()</code> in the same page
+        function.
+      </p>
+      <dl class="facts">
+        <dt>Connected</dt>
+        <dd>
+          {% if serial.connected %}
+            <span class="pill good">connected</span>
+          {% else %}
+            <span class="pill bad">disconnected</span>
+          {% endif %}
+        </dd>
+        <dt>Port</dt>
+        <dd>{{ serial.port or "—" }}</dd>
+        <dt>Baud rate</dt>
+        <dd>{{ serial.baud_rate }}</dd>
+        <dt>Last error</dt>
+        <dd>{{ serial.error or "—" }}</dd>
+      </dl>
+    </section>
+  </div>
+
+  <section class="card" aria-labelledby="recent-title">
+    <h2 id="recent-title">Recent raw serial data</h2>
+    <p class="muted">
+      This table is filled by <code>get_raw_serial_data(25)</code>, the example
+      function in <code>backend/app/pages/routes.py</code>. It returns the most
+      recent lines from the in-memory buffer used by the live WebSocket.
+      Reload the page to see new rows.
+    </p>
+
+    {% if recent_lines %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Received (UTC)</th>
+              <th>Raw line</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in recent_lines %}
+              <tr>
+                <td>{{ line.timestamp }}</td>
+                <td><code>{{ line.data }}</code></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty">
+        No serial lines yet. Connect a device or replay a recording, then
+        reload this page.
+      </p>
+    {% endif %}
+
+    <a class="button" href="/example">Reload this page</a>
+  </section>
+
+  <section class="card" aria-labelledby="live-title">
+    <h2 id="live-title">Live WebSocket example</h2>
+    <p class="muted">
+      The cards above are a snapshot from page load. This box uses a small
+      JavaScript WebSocket listener so new lines appear immediately, without a
+      reload. It uses the same <code>/ws</code> endpoint as the React
+      dashboard.
+    </p>
+    <p>
+      WebSocket:
+      <strong id="ws-state" class="warn">connecting…</strong>
+    </p>
+    <pre id="live-lines" class="live">Waiting for live data…</pre>
+  </section>
+
+  <section class="card" aria-labelledby="how-title">
+    <h2 id="how-title">How this page is built</h2>
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit. The route is a
+      normal FastAPI function. It collects values from the shared managers and
+      passes them to this HTML template:
+    </p>
+    <pre><code>@router.get("/example", response_class=HTMLResponse)
+def example_page(request: Request) -&gt; HTMLResponse:
+    return templates.TemplateResponse(
+        request=request,
+        name="example.html",
+        context={
+            "recording": recording_manager.status(),
+            "serial": serial_manager.status(),
+            "recent_lines": get_raw_serial_data(25),
+        },
+    )</code></pre>
+    <p>
+      The full beginner guide, including every backend call you can make from
+      a page, is in <code>docs/PYTHON_PAGES.md</code>.
+    </p>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const state = document.getElementById("ws-state");
+  const live = document.getElementById("live-lines");
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const socket = new WebSocket(`${scheme}://${location.host}/ws`);
+
+  socket.addEventListener("open", () => {
+    state.textContent = "connected";
+    state.classList.remove("warn", "bad");
+    state.classList.add("ok");
+  });
+
+  socket.addEventListener("close", () => {
+    state.textContent = "disconnected";
+    state.classList.remove("ok", "warn");
+    state.classList.add("bad");
+  });
+
+  socket.addEventListener("error", () => {
+    state.textContent = "connection error";
+    state.classList.remove("ok", "warn");
+    state.classList.add("bad");
+  });
+
+  socket.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
+    if (message.type !== "serial_data") return;
+
+    if (live.dataset.ready !== "yes") {
+      live.textContent = "";
+      live.dataset.ready = "yes";
+    }
+
+    live.textContent += `[${message.timestamp}] ${message.data}\n`;
+
+    // Keep the page small during a long live session.
+    const lines = live.textContent.trimEnd().split("\n");
+    if (lines.length > 100) {
+      live.textContent = lines.slice(-100).join("\n") + "\n";
+    }
+    live.scrollTop = live.scrollHeight;
+  });
+</script>
+{% endblock %}

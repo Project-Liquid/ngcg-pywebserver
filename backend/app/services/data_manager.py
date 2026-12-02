@@ -1,5 +1,7 @@
 """Route incoming serial lines to recording and browser clients."""
 
+import threading
+from collections import deque
 from datetime import UTC, datetime
 
 from app.services.broadcast_manager import manager as broadcast_manager
@@ -54,9 +56,18 @@ class DataManager:
     manager for connected browser clients.
     """
 
-    def __init__(self, recording_manager=None, broadcast_manager=None):
+    def __init__(
+        self,
+        recording_manager=None,
+        broadcast_manager=None,
+        history_size: int = 500,
+    ):
         self.recording_manager = recording_manager
         self.broadcast_manager = broadcast_manager
+        # Keep a small in-memory history so a Python page can show recent
+        # lines on its first render. It is cleared when the server restarts.
+        self._history: deque[dict[str, str]] = deque(maxlen=max(1, history_size))
+        self._history_lock = threading.Lock()
 
     def handle_line(
         self,
@@ -76,6 +87,9 @@ class DataManager:
         raw_line = line.rstrip("\r\n")
         message = make_serial_data_message(raw_line, timestamp)
 
+        with self._history_lock:
+            self._history.append(message)
+
         if (
             record
             and self.recording_manager is not None
@@ -87,6 +101,20 @@ class DataManager:
             self.broadcast_manager.broadcast(message)
 
         return message
+
+    def recent_lines(self, limit: int = 100) -> list[dict[str, str]]:
+        """Return the most recent serial messages, oldest first.
+
+        Both live and replayed lines are included because both travel through
+        ``handle_line``. The returned dictionaries match the WebSocket
+        ``serial_data`` message shape.
+        """
+        if limit <= 0:
+            return []
+
+        with self._history_lock:
+            items = list(self._history)
+        return [dict(item) for item in items[-limit:]]
 
 
 # The running server uses one data manager so recording and every browser see

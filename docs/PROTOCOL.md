@@ -136,10 +136,26 @@ simple and easy to debug.
 GET  /api/serial/ports
 GET  /api/serial/status
 GET  /api/serial/info
+GET  /api/serial/recent?limit=50
 POST /api/serial/connect
 POST /api/serial/disconnect
 POST /api/serial/send
 POST /api/serial/send_raw
+```
+
+`/api/serial/status` returns a bare boolean. `/api/serial/info` returns the
+full connection dictionary shown above. `/api/serial/recent` returns up to 500
+recent messages from the server's in-memory buffer, oldest first. Both live and
+replayed lines are included; the buffer is cleared when the server restarts.
+
+```json
+[
+  {
+    "type": "serial_data",
+    "timestamp": "2026-11-30T05:02:54.194Z",
+    "data": "2172.562 R29 0000052C 00 00 FF FF FF FF FF FF"
+  }
+]
 ```
 
 Connect request:
@@ -223,6 +239,7 @@ POST /api/replay/pause
 POST /api/replay/stop
 GET  /api/replay/status
 POST /api/replay/seek
+POST /api/replay/step
 ```
 
 Load request:
@@ -253,6 +270,10 @@ Seek request:
 }
 ```
 
+`seek` only moves the position. `step` moves to the index, pauses replay, and
+emits that line through the normal data path so every browser sees it. It uses
+the same request body as `seek`.
+
 ### Configurations
 
 ```http
@@ -277,6 +298,24 @@ Save request:
 Names are limited to letters, numbers, dots, dashes, and underscores. Path
 separators and traversal are rejected. Configuration files are stored as JSON
 under `data/configurations/`.
+
+## HTML pages
+
+The server can return server-rendered HTML as well as JSON:
+
+| URL | Rendered by | Purpose |
+|---|---|---|
+| `/` | React | Status homepage. |
+| `/dashboard` | React | Full configurable widget dashboard. |
+| `/example` | FastAPI + Jinja2 | Python page example with live backend values. |
+| `/docs` | FastAPI | Interactive API documentation. |
+
+Explicit FastAPI routes are matched before the SPA static-file mount, so a
+Python page and a React route can coexist. Unknown paths fall back to the
+React `index.html`; unknown `/api/*` paths still return `404`.
+
+See [`PYTHON_PAGES.md`](PYTHON_PAGES.md) for a beginner guide and the complete
+list of backend calls available to a Python page.
 
 ## Error responses
 
