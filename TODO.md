@@ -501,7 +501,7 @@ Suggested routes:
 | Method | URL | Purpose |
 |---|---|---|
 | `POST` | `/api/recording/start` | Start recording in `can` or `csv` mode. |
-| `POST` | `/api/recording/stop` | Stop the active recording. |
+| `POST` | `/api/recording/stop` | Stop the active recording; optional `name` renames it. |
 | `GET` | `/api/recording/status` | Report whether recording is active and the file name. |
 | `GET` | `/api/recording/list` | List recordings available to the user. |
 
