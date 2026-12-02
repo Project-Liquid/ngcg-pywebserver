@@ -24,6 +24,8 @@ export default function ControlBar({
     liveElapsedSec = 0,
     replayDeltaSec = 0,
     replayTotalSec = 0,
+    recordingName = "",
+    setRecordingName = () => {},
 }) {
     const portPath = port => (typeof port === "string" ? port : port?.path ?? "");
     const portLabel = port =>
@@ -240,6 +242,18 @@ export default function ControlBar({
                 >
                     {dataSource === "live" ? (isRunning ? "■ Stop" : "● Record") : isRunning ? "⏸ Pause" : "▶ Start"}
                 </button>
+                {isLive && isRunning && (
+                    <input
+                        type="text"
+                        className="control-input recording-name"
+                        value={recordingName}
+                        onChange={event => setRecordingName(event.target.value)}
+                        placeholder="File name (optional)"
+                        title="Name to use when recording stops. Leave blank to keep the timestamp name."
+                        aria-label="Recording file name"
+                        maxLength={120}
+                    />
+                )}
                 <span
                     title={deltaTitle}
                     style={{
@@ -270,6 +284,15 @@ export default function ControlBar({
             </div>
 
             <div className="control-group control-group-right">
+                <a
+                    className="control-button files-link"
+                    href="/files"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Browse and download server files (opens in a new tab)"
+                >
+                    📁 Files
+                </a>
                 <button className="control-button" onClick={onOpenPalette} title="Open layout editor">
                     ✎ Layout Editor
                 </button>

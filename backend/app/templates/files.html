@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Files · GCGUI Web{% endblock %}
+
+{% block content %}
+  <h1>Files</h1>
+  <p class="lead">
+    Browse the server's data folder and download recordings, configurations,
+    and other saved files. This page is read-only; it cannot delete or change
+    anything.
+  </p>
+
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    {% for crumb in breadcrumbs %}
+      {% if loop.last %}
+        <span aria-current="page">{{ crumb.name }}</span>
+      {% else %}
+        <a href="{{ crumb.url }}">{{ crumb.name }}</a>
+        <span aria-hidden="true">/</span>
+      {% endif %}
+    {% endfor %}
+  </nav>
+
+  {% if parent_url %}
+    <p><a class="button" href="{{ parent_url }}">↑ Parent folder</a></p>
+  {% endif %}
+
+  <div class="card">
+    {% if entries %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Size</th>
+              <th>Modified</th>
+              <th>Download</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr>
+                <td>
+                  {% if entry.is_dir %}
+                    <a href="{{ entry.url }}">📁 {{ entry.name }}</a>
+                  {% else %}
+                    <a href="{{ entry.download_url }}">📄 {{ entry.name }}</a>
+                  {% endif %}
+                </td>
+                <td>{{ entry.size_label or "—" }}</td>
+                <td>{{ entry.modified }}</td>
+                <td>
+                  {% if not entry.is_dir %}
+                    <a class="button" href="{{ entry.download_url }}" download>Download</a>
+                  {% else %}
+                    <span class="empty">Folder</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty">This folder is empty.</p>
+    {% endif %}
+  </div>
+
+  <p class="muted">
+    Server folder: <code>{{ directory }}</code>
+  </p>
+{% endblock %}

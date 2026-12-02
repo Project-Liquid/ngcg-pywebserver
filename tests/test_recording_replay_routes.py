@@ -33,12 +33,29 @@ def test_recording_routes_start_record_and_stop(tmp_path, monkeypatch):
     stopped = client.post("/api/recording/stop")
     assert stopped.status_code == 200
     assert stopped.json()["active"] is False
+    assert stopped.json()["saved_as"] == started.json()["filename"]
 
     listing = client.get("/api/recording/list")
     assert listing.status_code == 200
     assert len(listing.json()) == 1
     path = tmp_path / listing.json()[0]["filename"]
     assert "1.0, 2.0" in path.read_text(encoding="utf-8")
+
+
+def test_recording_stop_accepts_a_name(tmp_path, monkeypatch):
+    monkeypatch.setattr(recording_routes.recording_manager, "directory", tmp_path)
+    recording_routes.recording_manager.stop()
+
+    client.post("/api/recording/start", json={"format": "can"})
+    recording_routes.recording_manager.record_line("0.0 R11 01 02")
+
+    stopped = client.post("/api/recording/stop", json={"name": "qualifying-run"})
+
+    assert stopped.status_code == 200
+    assert stopped.json()["saved_as"] == "qualifying-run.crtd"
+    assert (tmp_path / "qualifying-run.crtd").exists()
+
+    recording_routes.recording_manager.stop()
 
 
 def test_recording_start_defaults_to_can(tmp_path, monkeypatch):

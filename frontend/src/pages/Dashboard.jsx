@@ -370,6 +370,7 @@ function Dashboard() {
     const [csvAliases, setCsvAliases] = useState(() => loadCsvAliases());
 
     const [recordingActive, setRecordingActive] = useState(false);
+    const [recordingName, setRecordingName] = useState("");
     const [liveElapsedSec, setLiveElapsedSec] = useState(0);
     const liveStartRef = useRef(null);
     const liveTimerRef = useRef(null);
@@ -705,6 +706,7 @@ function Dashboard() {
                 try {
                     const status = await api.recording.start(protocol);
                     setRecordingActive(status.active);
+                    setRecordingName("");
                     liveStartRef.current = Date.now();
                     setLiveElapsedSec(0);
                     setRecordingSession(session => session + 1);
@@ -714,9 +716,10 @@ function Dashboard() {
                 }
             } else {
                 try {
-                    await api.recording.stop();
+                    const status = await api.recording.stop(recordingName);
                     setRecordingActive(false);
-                    setError("");
+                    setRecordingName("");
+                    setError(status.error ?? "");
                 } catch (err) {
                     setError(errorMessage(err));
                 }
@@ -753,8 +756,12 @@ function Dashboard() {
         if (next === "log") {
             if (recordingActive) {
                 api.recording
-                    .stop()
-                    .then(() => setRecordingActive(false))
+                    .stop(recordingName)
+                    .then(status => {
+                        setRecordingActive(false);
+                        setRecordingName("");
+                        if (status.error) setError(status.error);
+                    })
                     .catch(err => setError(errorMessage(err)));
             }
             setDataSource("log");
@@ -818,7 +825,9 @@ function Dashboard() {
 
             if (dataSource === "live" && recordingActive && Boolean(usbPort?.trim())) {
                 try {
-                    await api.recording.stop();
+                    const stopped = await api.recording.stop(recordingName);
+                    setRecordingName("");
+                    if (stopped.error) setError(stopped.error);
                 } catch (err) {
                     console.error("Failed to stop live recording on clear all:", err);
                 }
@@ -1154,6 +1163,8 @@ function Dashboard() {
                         liveElapsedSec={liveElapsedSec}
                         replayDeltaSec={replayDeltaSec}
                         replayTotalSec={replayTotalSec}
+                        recordingName={recordingName}
+                        setRecordingName={setRecordingName}
                     />
 
                     {error && (

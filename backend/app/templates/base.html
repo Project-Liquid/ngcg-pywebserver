@@ -77,6 +77,19 @@
     .lead { color: var(--muted); font-size: 1.05rem; max-width: 70ch; }
     .muted { color: var(--muted); }
 
+    .breadcrumbs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+      margin: 1rem 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .breadcrumbs a { text-decoration: none; }
+    .breadcrumbs a:hover { text-decoration: underline; }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -195,6 +208,7 @@
     <a class="brand" href="/">GCGUI Web</a>
     <nav aria-label="Main navigation">
       <a href="/dashboard">Dashboard</a>
+      <a href="/files">Files</a>
       <a href="/example">Python example</a>
       <a href="/docs">API docs</a>
     </nav>

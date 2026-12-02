@@ -31,6 +31,7 @@ export default function RecordingPanel() {
   const [recordings, setRecordings] = useState<RecordingInfo[]>([])
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState('')
+  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const active = status?.active ?? false
 
@@ -84,6 +85,7 @@ export default function RecordingPanel() {
     setError('')
     try {
       setStatus(await api.recording.start(format))
+      setName('')
       setRecordings(await api.recording.list())
     } catch (startError) {
       setError(errorMessage(startError))
@@ -96,7 +98,10 @@ export default function RecordingPanel() {
     setBusy(true)
     setError('')
     try {
-      setStatus(await api.recording.stop())
+      const stopped = await api.recording.stop(name)
+      setStatus(stopped)
+      setName('')
+      if (stopped.error) setError(stopped.error)
       setRecordings(await api.recording.list())
     } catch (stopError) {
       setError(errorMessage(stopError))
@@ -172,6 +177,23 @@ export default function RecordingPanel() {
           </button>
         )}
       </div>
+
+      {active ? (
+        <div className="recording-name-row">
+          <label className="recording-name-label" htmlFor="recording-name">
+            File name when stopped (optional)
+          </label>
+          <input
+            id="recording-name"
+            className="recording-name-input"
+            type="text"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Leave blank for the timestamp name"
+            maxLength={120}
+          />
+        </div>
+      ) : null}
 
       <div className="status-line">
         {active && status?.filename ? (

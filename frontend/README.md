@@ -4,7 +4,7 @@ React + TypeScript + Vite dashboard for the GCGUI FastAPI server.
 
 The React app owns the interactive dashboard at `/dashboard` and the status
 homepage at `/`. FastAPI can also serve plain Python/Jinja2 pages such as
-`/example`; those are not part of this Vite build. See
+`/example` and `/files`; those are not part of this Vite build. See
 [`../docs/PYTHON_PAGES.md`](../docs/PYTHON_PAGES.md).
 
 ## Development
@@ -22,8 +22,9 @@ uv run uvicorn app.main:app --app-dir backend --reload
 ```
 
 During development, open `/dashboard` on the Vite port. Open Python-rendered
-pages such as `/example` on the backend port (`http://127.0.0.1:8000/example`),
-because Vite only serves this React application.
+pages such as `/example` and `/files` on the backend port
+(`http://127.0.0.1:8000/example`), because Vite only serves this React
+application.
 
 ## Production build
 
@@ -50,7 +51,7 @@ pnpm build
 - `src/pages/Dashboard.jsx` — full dashboard: layout, data source, recording,
   replay, config save/load, shortcuts, and context menu.
 - `src/components/ControlBar.jsx` — dashboard toolbar (ports, recording,
-  replay, data source, layout lock).
+  optional recording name, files link, replay, data source, layout lock).
 - `src/components/Editor.jsx` — canvas pan, zoom, drag, resize, and grid.
 - `src/components/Palette.jsx` — add-widget menu.
 - Dashboard widgets:

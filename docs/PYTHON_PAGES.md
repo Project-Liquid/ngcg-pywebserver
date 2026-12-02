@@ -1481,8 +1481,10 @@ page on a shared network:
 ## Where to look next
 
 - Example page: `backend/app/pages/routes.py`
+- File browser page: `backend/app/pages/routes.py` (`/files`)
 - Base layout: `backend/app/templates/base.html`
 - Example template: `backend/app/templates/example.html`
+- File browser template: `backend/app/templates/files.html`
 - API and WebSocket shapes: [`PROTOCOL.md`](PROTOCOL.md)
 - Project plan: [`../TODO.md`](../TODO.md)
 - FastAPI templates: <https://fastapi.tiangolo.com/advanced/templates/>

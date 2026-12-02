@@ -42,6 +42,30 @@ def _filename_now(extension: str) -> str:
     return f"live-{stamp}.{extension}"
 
 
+def _recording_stem(name: str) -> str:
+    """Turn a user-supplied name into a safe file stem.
+
+    A known recording extension is removed because the manager always appends
+    the extension that matches the active format. Paths are rejected rather
+    than silently rewritten, so a typo cannot save a file somewhere else.
+    """
+    stem = name.strip()
+    if not stem:
+        raise RecordingError("A recording name is required")
+    if "\x00" in stem or "\\" in stem:
+        raise RecordingError("Recording name must not contain a path")
+
+    candidate = Path(stem)
+    if candidate.is_absolute() or candidate.name != stem:
+        raise RecordingError("Recording name must not contain a path")
+
+    if candidate.suffix.lower() in {".crtd", ".csv"}:
+        stem = candidate.stem.strip()
+    if not stem or stem in {".", ".."}:
+        raise RecordingError("A recording name is required")
+    return stem
+
+
 def make_recording_status_message(status: dict) -> dict:
     """Build the stable ``recording_status`` message for browsers."""
     return {"type": "recording_status", **status}
@@ -103,18 +127,48 @@ class RecordingManager:
             self._notify(status)
             return status
 
-    def stop(self) -> dict:
-        """Stop the active recording and close its file."""
+    def stop(self, name: str | None = None) -> dict:
+        """Stop the active recording and close its file.
+
+        When ``name`` is supplied, the closed file is renamed to that name and
+        keeps the recording format's extension. An empty or invalid name keeps
+        the original timestamp name; an existing name gets a numeric suffix.
+        The returned dictionary includes the final name in ``saved_as``.
+        """
         with self._lock:
             was_recording = self._file is not None
             path = self._path
             self._close_locked()
+
+            saved_as = path.name if path is not None else None
+            if was_recording and path is not None and name is not None and name.strip():
+                try:
+                    target = self._named_path(path, name)
+                    if target != path:
+                        path.rename(target)
+                        logger.info("Renamed recording %s to %s", path.name, target.name)
+                    saved_as = target.name
+                except (RecordingError, OSError) as error:
+                    self._last_error = str(error)
+                    logger.error("Could not name recording %s: %s", path, error)
+
             if was_recording and path is not None:
                 logger.info("Stopped recording %s", path)
             status = self.status()
+            status["saved_as"] = saved_as
             if was_recording:
                 self._notify(status)
             return status
+
+    def _named_path(self, path: Path, name: str) -> Path:
+        """Return a collision-free path with the recording's own extension."""
+        stem = _recording_stem(name)
+        target = path.with_name(f"{stem}{path.suffix}")
+        counter = 2
+        while target != path and target.exists():
+            target = path.with_name(f"{stem}-{counter}{path.suffix}")
+            counter += 1
+        return target
 
     def is_recording(self) -> bool:
         with self._lock:

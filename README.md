@@ -22,7 +22,11 @@ the server computer touches the hardware.
 - Live browser updates over `/ws`, including serial, recording, and replay
   status.
 - GCGUI-compatible `.crtd` and `.csv` recordings under `data/recordings/`.
+- Recording names can be chosen when stopping; blank names keep the timestamp
+  name used by the original application.
 - Recording download and deletion from the browser.
+- A read-only file browser at `/files` for downloading recordings,
+  configurations, and other files under `data/`.
 - Server-side replay with load, play, pause, stop, seek, step, and speed
   control.
 - Dashboard configuration storage under `data/configurations/`.
@@ -151,7 +155,7 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 | `POST` | `/api/serial/send` | Send ASCII text: `{"data": "..."}`. |
 | `POST` | `/api/serial/send_raw` | Send raw bytes (`application/octet-stream`). |
 | `POST` | `/api/recording/start` | Start: `{"format": "can"}` or `"csv"`. |
-| `POST` | `/api/recording/stop` | Stop and close the active recording. |
+| `POST` | `/api/recording/stop` | Stop and close the active recording. Optional `{"name": "..."}` renames it. |
 | `GET` | `/api/recording/status` | Active state, file name, line count. |
 | `GET` | `/api/recording/list` | List recordings on the server. |
 | `GET` | `/api/recording/download/{filename}` | Download one recording. |
@@ -179,12 +183,17 @@ page can call the shared backend services directly instead of making HTTP
 requests to itself.
 
 - Example page: <http://127.0.0.1:8000/example>
+- Read-only file browser: <http://127.0.0.1:8000/files>
 - Source: `backend/app/pages/routes.py` and `backend/app/templates/`
 - Beginner guide: [`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md)
 
 The guide starts with “create your first page,” then explains how to fetch
 serial, recording, replay, configuration, parser, and WebSocket information,
 with a code snippet for every available call.
+
+The `/files` page is a complete example of a read-only Python page. It browses
+only the runtime data directory and streams downloads with `FileResponse`; it
+cannot write, rename, or delete files.
 
 ## Recording formats
 
@@ -267,7 +276,8 @@ project-root/
 │   │   └── routes.py
 │   ├── templates/              # Jinja2 HTML templates
 │   │   ├── base.html
-│   │   └── example.html
+│   │   ├── example.html
+│   │   └── files.html
 │   └── api/
 │       ├── routes/             # serial, recording, replay, config
 │       └── websocket.py

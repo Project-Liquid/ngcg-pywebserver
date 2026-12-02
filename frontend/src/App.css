@@ -303,6 +303,34 @@
   justify-content: space-between;
 }
 
+.recording-name-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.recording-name-label {
+  color: #8b93a7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.recording-name-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #2f3646;
+  border-radius: 8px;
+  background: #10141d;
+  color: #dfe3ec;
+  font-size: 13px;
+}
+
+.recording-name-input:focus {
+  border-color: #3b82f6;
+  outline: none;
+}
+
 .button {
   padding: 8px 13px;
   border: 1px solid #2f3646;

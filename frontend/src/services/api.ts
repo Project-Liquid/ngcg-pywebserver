@@ -38,6 +38,7 @@ export interface RecordingStatus {
   started_at: string | null
   line_count: number
   error: string | null
+  saved_as?: string | null
 }
 
 export interface RecordingInfo {
@@ -184,8 +185,10 @@ export const api = {
     list: () => request<RecordingInfo[]>('/api/recording/list'),
     start: (format: RecordingFormat) =>
       postJson<RecordingStatus>('/api/recording/start', { format }),
-    stop: () =>
-      request<RecordingStatus>('/api/recording/stop', { method: 'POST' }),
+    stop: (name?: string) =>
+      postJson<RecordingStatus>('/api/recording/stop', {
+        name: name?.trim() || null,
+      }),
     downloadUrl: (filename: string) =>
       `${API_BASE_URL}/api/recording/download/${encodeURIComponent(filename)}`,
     delete: (filename: string) =>

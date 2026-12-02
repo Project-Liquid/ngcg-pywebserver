@@ -221,6 +221,16 @@
   transition: all 0.2s;
 }
 
+a.control-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.control-input.recording-name {
+  width: 170px;
+}
+
 .control-button:hover:not(:disabled) {
   background: #1f2348;
   border-color: rgba(59, 130, 246, 0.5);

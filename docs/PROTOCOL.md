@@ -84,7 +84,9 @@ Sent on connect, when recording starts or stops, and when a write fails.
 ```
 
 `format` is `"can"` or `"csv"`. When idle, `filename`, `format`, and
-`started_at` are `null` and `line_count` is `0`.
+`started_at` are `null` and `line_count` is `0`. A stop message also includes
+`saved_as`, the final file name after any rename; other status messages do not
+have that field.
 
 ### `replay_status`
 
@@ -211,6 +213,20 @@ Start request:
 `format` is `"can"` (default, `.crtd`) or `"csv"`. Starting a recording with a
 different format while one is active closes the old file and starts a new one.
 
+Stop request (optional):
+
+```json
+{
+  "name": "qualifying-run"
+}
+```
+
+When `name` is present, the finished recording is renamed to that name with the
+format's extension. A provided `.crtd` or `.csv` extension is replaced to match
+the active format, and an existing file is never overwritten (`-2`, `-3`, and
+so on are appended). When `name` is absent or blank, the original timestamp
+name is kept. The stop response includes `saved_as` with the final file name.
+
 List response:
 
 ```json
@@ -308,6 +324,7 @@ The server can return server-rendered HTML as well as JSON:
 | `/` | React | Status homepage. |
 | `/dashboard` | React | Full configurable widget dashboard. |
 | `/example` | FastAPI + Jinja2 | Python page example with live backend values. |
+| `/files` | FastAPI + Jinja2 | Read-only browser/downloader for files under `data/`. |
 | `/docs` | FastAPI | Interactive API documentation. |
 
 Explicit FastAPI routes are matched before the SPA static-file mount, so a

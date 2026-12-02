@@ -61,9 +61,56 @@ def test_stop_closes_file_and_reports_status(manager):
 
     assert stopped["active"] is False
     assert stopped["filename"] is None
+    assert stopped["saved_as"] == status["filename"]
     assert manager.is_recording() is False
     assert manager.record_line("ignored") is False
     assert path.exists()
+
+
+def test_stop_can_rename_recording(manager):
+    status = manager.start("can")
+    original = Path(manager.directory) / status["filename"]
+
+    stopped = manager.stop("qualifying run")
+
+    renamed = Path(manager.directory) / "qualifying run.crtd"
+    assert stopped["saved_as"] == "qualifying run.crtd"
+    assert stopped["error"] is None
+    assert renamed.exists()
+    assert not original.exists()
+    assert renamed.read_text(encoding="utf-8").startswith("CXXRTL")
+
+
+def test_stop_keeps_the_recording_format_extension(manager):
+    manager.start("csv")
+
+    stopped = manager.stop("pitwall.csv")
+
+    assert stopped["saved_as"] == "pitwall.csv"
+    assert (Path(manager.directory) / "pitwall.csv").exists()
+
+
+def test_stop_name_collision_gets_a_suffix(manager):
+    manager.start("can")
+    manager.stop("run")
+    manager.start("can")
+
+    stopped = manager.stop("run.crtd")
+
+    assert stopped["saved_as"] == "run-2.crtd"
+    assert (Path(manager.directory) / "run.crtd").exists()
+    assert (Path(manager.directory) / "run-2.crtd").exists()
+
+
+def test_stop_keeps_timestamp_name_when_name_is_unsafe(manager):
+    status = manager.start("can")
+
+    stopped = manager.stop("../escape")
+
+    assert stopped["saved_as"] == status["filename"]
+    assert stopped["error"]
+    assert (Path(manager.directory) / status["filename"]).exists()
+    assert not (Path(manager.directory).parent / "escape.crtd").exists()
 
 
 def test_starting_same_format_keeps_existing_file(manager):

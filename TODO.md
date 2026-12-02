@@ -103,22 +103,24 @@ and the full-history replay graph.
 
 Python-rendered pages are also supported. The example at `/example` shows how
 to read recording status and recent raw serial data directly from backend
-services.
+services. The read-only `/files` page browses and downloads files under
+`data/`.
 
 **Working now**
 
 - FastAPI server, health check, serial manager/routes, and background reader.
 - Shared `DataManager`, `ConnectionManager`, `/ws`, and status messages.
 - Recording via `RecordingManager`, with compatible `.crtd`/`.csv` files,
-  listing, download, and deletion.
+  listing, download, deletion, and optional naming when a recording stops.
 - CRTD/CSV parsers, `ReplayManager`, and replay routes including `step`.
 - `ConfigStore` and `/api/config` routes.
 - Full React dashboard at `/dashboard`, plus the status homepage at `/`.
 - Browser-side CAN/CRTD and CSV parsers fed by the WebSocket.
 - Recent-line buffer and `GET /api/serial/recent` for pages and scripts.
-- Python/Jinja2 example page at `/example`, with a complete beginner guide in
+- Python/Jinja2 example page at `/example`, read-only file browser at
+  `/files`, and a complete beginner guide in
   [`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md).
-- 133 backend tests, ruff, frontend lint/build, and Chromium smoke tests for
+- 141 backend tests, ruff, frontend lint/build, and Chromium smoke tests for
   the dashboard and replay.
 
 **Next up**
@@ -836,6 +838,13 @@ It demonstrates two kinds of reads:
 
 **Done when:** A beginner can add `/reports`, read backend data, and open the
 page without touching React. ✅ This is now true for the example page.
+
+### [x] 14.4 Add a read-only file browser
+
+The `/files` page lists folders and files under `data/`, supports breadcrumb
+navigation, and downloads files with `FileResponse`. It refuses absolute paths,
+`..`, backslashes, and symlinks that escape the data root. The dashboard links
+to it in a new tab.
 
 ---
 

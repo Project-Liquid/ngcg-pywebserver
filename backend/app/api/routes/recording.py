@@ -15,6 +15,10 @@ class StartRecordingRequest(BaseModel):
     format: Literal["can", "csv"] = "can"
 
 
+class StopRecordingRequest(BaseModel):
+    name: str | None = None
+
+
 @router.post("/start")
 def begin_recording(request: StartRecordingRequest | None = None) -> dict:
     """Start recording incoming serial lines as CAN/CRTD or CSV."""
@@ -29,9 +33,10 @@ def begin_recording(request: StartRecordingRequest | None = None) -> dict:
 
 
 @router.post("/stop")
-def end_recording() -> dict:
-    """Stop the active recording."""
-    return recording_manager.stop()
+def end_recording(request: StopRecordingRequest | None = None) -> dict:
+    """Stop the active recording, optionally naming the saved file."""
+    name = request.name if request is not None else None
+    return recording_manager.stop(name)
 
 
 @router.get("/status")
