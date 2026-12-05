@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes.config import router as config_router
+from app.api.routes.network import router as network_router
 from app.api.routes.recording import router as recording_router
 from app.api.routes.replay import router as replay_router
 from app.api.routes.serial import router as serial_router
@@ -43,6 +44,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="GCGUI Web Server", lifespan=lifespan)
 app.include_router(serial_router)
+app.include_router(network_router)
 app.include_router(recording_router)
 app.include_router(replay_router)
 app.include_router(config_router)

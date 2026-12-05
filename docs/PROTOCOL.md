@@ -132,6 +132,32 @@ The browser may send the text `ping` to check that the socket is alive.
 Use HTTP for actions that change state. This keeps the WebSocket protocol
 simple and easy to debug.
 
+### Network
+
+```http
+GET /api/network/info
+```
+
+Returns the URLs other devices on the same network can use to open the app.
+The homepage uses the first URL for its QR code and lists the rest as
+alternatives.
+
+```json
+{
+  "hostname": "pitwall",
+  "port": 8000,
+  "urls": ["http://192.168.1.42:8000", "http://10.0.0.5:8000"],
+  "primary_url": "http://192.168.1.42:8000",
+  "served_on_loopback": false
+}
+```
+
+`urls` contains non-loopback IPv4 addresses, with the default-route address
+first. `served_on_loopback` is `true` when the browser opened the page through
+`localhost`/`127.0.0.1`, which usually means the server is only bound to the
+local machine. When no LAN address exists, `urls` is empty and `primary_url`
+is `null`.
+
 ### Serial
 
 ```http

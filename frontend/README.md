@@ -47,7 +47,8 @@ pnpm build
 
 - `src/main.tsx` — picks the dashboard when the path starts with `/dashboard`;
   otherwise renders the status homepage.
-- `src/App.tsx` — status homepage with serial, recording, and replay panels.
+- `src/App.tsx` — status homepage with serial, recording, replay, and network
+  access panels.
 - `src/pages/Dashboard.jsx` — full dashboard: layout, data source, recording,
   replay, config save/load, shortcuts, and context menu.
 - `src/components/ControlBar.jsx` — dashboard toolbar (ports, recording,
@@ -61,6 +62,7 @@ pnpm build
   - `SendWidget.jsx`, `KeySendWidget.jsx`, `KeyButtonWidget.jsx`
 - `src/components/parsers/` — browser-side CAN/CRTD and CSV parsers.
 - `src/components/SerialPanel.tsx` — port selection, connect/disconnect, send.
+- `src/components/NetworkPanel.tsx` — LAN URL and QR code for other devices.
 - `src/components/RecordingPanel.tsx` — CAN/CRTD or CSV recording, download,
   and delete.
 - `src/components/ReplayPanel.tsx` — load, play, pause, seek, and speed.

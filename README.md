@@ -37,6 +37,8 @@ the server computer touches the hardware.
   recent raw serial data directly from backend services.
 - A small recent-line buffer plus `GET /api/serial/recent`, so HTML pages and
   scripts can read raw data without opening the WebSocket.
+- A homepage QR code and network URL for opening the same page on a phone,
+  tablet, or another computer on the LAN.
 - Browser-side CAN/CRTD and CSV parsers fed by live and replayed WebSocket
   data.
 - Optional single-server deployment: FastAPI serves both the built React app
@@ -99,6 +101,16 @@ Open <http://127.0.0.1:8000> for the status homepage,
 <http://127.0.0.1:8000/example> for the Python-rendered example page.
 Interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
+To open the app from another device on the same network, bind the server to
+the network interface and allow the port through the firewall:
+
+```bash
+uv run uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+```
+
+The homepage then shows a QR code and the LAN URL to scan or type on the other
+device. `--host 127.0.0.1` only accepts connections from the server itself.
+
 The server serves `frontend/dist/` only if it exists when the server starts.
 After rebuilding the frontend, restart the server.
 
@@ -146,6 +158,7 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 | Method | URL | Purpose |
 |---|---|---|
 | `GET` | `/api/health` | Server health check. |
+| `GET` | `/api/network/info` | LAN URLs for other devices and the homepage QR code. |
 | `GET` | `/api/serial/ports` | List serial device names. |
 | `GET` | `/api/serial/status` | `true` when a port is open. |
 | `GET` | `/api/serial/info` | Connected state, port, baud rate, last error. |

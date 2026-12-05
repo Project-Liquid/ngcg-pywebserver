@@ -29,6 +29,14 @@ export interface SerialInfo {
   error: string | null
 }
 
+export interface NetworkInfo {
+  hostname: string
+  port: number
+  urls: string[]
+  primary_url: string | null
+  served_on_loopback: boolean
+}
+
 export type RecordingFormat = 'can' | 'csv'
 
 export interface RecordingStatus {
@@ -154,6 +162,10 @@ function postJson<T>(path: string, body: unknown): Promise<T> {
 
 export const api = {
   getHealth: () => request<HealthResponse>('/api/health'),
+
+  network: {
+    getInfo: () => request<NetworkInfo>('/api/network/info'),
+  },
 
   serial: {
     getPorts: () => request<string[]>('/api/serial/ports'),

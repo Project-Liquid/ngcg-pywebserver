@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import NetworkPanel from './components/NetworkPanel'
 import RawSerialWidget from './components/RawSerialWidget'
 import RecordingPanel from './components/RecordingPanel'
 import ReplayPanel from './components/ReplayPanel'
@@ -186,6 +187,8 @@ function App() {
               detail={serialDetail}
             />
           </section>
+
+          <NetworkPanel />
 
           <section className="workspace" aria-label="Controls">
             <div className="workspace-column">

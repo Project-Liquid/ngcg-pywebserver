@@ -136,6 +136,76 @@
   background: #8b93a7;
 }
 
+.network-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.network-qr {
+  display: flex;
+  flex-shrink: 0;
+  padding: 10px;
+  border-radius: 10px;
+  background: #fff;
+  line-height: 0;
+}
+
+.network-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.network-label {
+  color: #8b93a7;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.network-url {
+  color: #93c5fd;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.network-url:hover {
+  text-decoration: underline;
+}
+
+.network-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.network-url-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.network-url-list a {
+  color: #9aa3b8;
+  text-decoration: none;
+}
+
+.network-url-list a:hover {
+  color: #dfe3ec;
+  text-decoration: underline;
+}
+
 .monitor {
   flex: 1;
   min-height: 320px;
