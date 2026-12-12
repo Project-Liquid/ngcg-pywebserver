@@ -96,12 +96,11 @@ docs/PYTHON_PAGES.md            # beginner guide to Python pages
 data/                           # runtime data (gitignored)
   recordings/                   # .crtd and .csv captures
   configurations/               # dashboard layout JSON
-src/                            # original Electron frontend (reference only)
 migration_reference/            # other original files (reference only)
 ```
 
-`src/` and `migration_reference/` are not part of the running app. Do not add
-new runtime code there. The running frontend is `frontend/src/`.
+`migration_reference/` is not part of the running app. Do not add new runtime
+code there. The running frontend is `frontend/src/`.
 
 ## Architecture rules
 

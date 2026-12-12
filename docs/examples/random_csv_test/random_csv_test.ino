@@ -1,7 +1,7 @@
 // Random 3-column CSV test for gcgui (Protocol: CSV).
 // Upload to Arduino, select the port at 115200, set Protocol to CSV.
 //
-// Format expected by src/components/parsers/csvproc.jsx:
+// Format expected by frontend/src/components/parsers/csvproc.jsx:
 //   time_seconds, datapoint_1, datapoint_2
 // Example line:
 //   12.345, 512, 23.7

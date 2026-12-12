@@ -331,8 +331,9 @@ project-root/
 └── README.md
 ```
 
-`src/` at the repository root is the original frontend source kept as a
-migration reference. It is not part of the running application.
+The original Electron frontend source has been removed from the working tree.
+It remains available in git history for comparison. The running application
+lives in `frontend/src/`.
 
 ## Troubleshooting
 

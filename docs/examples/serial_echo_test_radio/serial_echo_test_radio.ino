@@ -10,7 +10,7 @@
 // key_command_test.ino instead (it answers each key with an ACK line).
 //
 // note: in this alternate version, I have written it so that the radio
-// will ping back instead. should be identical to the other test (src/assets/examples/serial_echo_test),
+// will ping back instead. should be identical to the other test (docs/examples/serial_echo_test),
 // but that one was designed for usb tethering instead of radio pinging.
 // note the alternate baud rate and the use of Serial2 instead of Serial
 
