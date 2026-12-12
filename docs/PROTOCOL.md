@@ -4,6 +4,8 @@ This document is the stable reference for browser/server communication. The
 React client and the Python server both depend on these shapes; change them
 together and update the tests.
 
+To add a new HTTP route, see [`API_GUIDE.md`](API_GUIDE.md).
+
 ## WebSocket
 
 Connect to:

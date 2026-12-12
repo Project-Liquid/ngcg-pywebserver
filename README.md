@@ -13,7 +13,7 @@ the server computer touches the hardware.
 > layout editor, and configuration save/load are available at `/dashboard`.
 > Simple Python-rendered pages can live beside the React app; see
 > [`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md). See
-> [What works](#what-works) and [`TODO.md`](TODO.md).
+> [What works](#what-works).
 
 ## What works
 
@@ -189,6 +189,11 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 The WebSocket endpoint is `/ws`. Message shapes and examples are documented in
 [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
 
+To add your own endpoint, see
+[`docs/API_GUIDE.md`](docs/API_GUIDE.md). It walks through a complete example
+that computes statistics, calls an existing route, uses a Python library, and
+runs a controlled external program.
+
 ## Python pages
 
 Not every page needs React. FastAPI can render HTML with Jinja2, and a Python
@@ -326,8 +331,8 @@ project-root/
 ├── tests/
 ├── docs/
 │   ├── PROTOCOL.md
-│   └── PYTHON_PAGES.md
-├── TODO.md
+│   ├── PYTHON_PAGES.md
+│   └── API_GUIDE.md
 └── README.md
 ```
 
@@ -384,8 +389,6 @@ when using Jinja2. Restart the backend after adding a new template.
   `/api/serial/recent` for pages that need raw data on first render.
 - **Pending:** authentication, read-only viewer accounts, and real-hardware
   soak testing.
-
-See [`TODO.md`](TODO.md) for the detailed build plan and remaining work.
 
 ## Original project
 

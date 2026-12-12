@@ -1501,6 +1501,6 @@ page on a shared network:
 - Example template: `backend/app/templates/example.html`
 - File browser template: `backend/app/templates/files.html`
 - API and WebSocket shapes: [`PROTOCOL.md`](PROTOCOL.md)
-- Project plan: [`../TODO.md`](../TODO.md)
+- Adding a new API route: [`API_GUIDE.md`](API_GUIDE.md)
 - FastAPI templates: <https://fastapi.tiangolo.com/advanced/templates/>
 - Jinja template syntax: <https://jinja.palletsprojects.com/en/stable/templates/>

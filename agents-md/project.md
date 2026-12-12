@@ -304,9 +304,10 @@ must be ignored by clients.
 User-facing changes usually require more than code:
 
 - `README.md` — overview, quick start, API table, layout, troubleshooting.
-- `TODO.md` — beginner plan and current status.
 - `docs/PROTOCOL.md` — HTTP/WebSocket request and response shapes.
 - `docs/PYTHON_PAGES.md` — Python page guide and manager call snippets.
+- `docs/API_GUIDE.md` — how to add HTTP routes, including math, self-calls,
+  Python libraries, and external programs.
 - `frontend/README.md` — frontend structure and development notes.
 
 If you add a route, message field, page, or recording behavior, update the
