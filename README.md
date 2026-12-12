@@ -262,6 +262,25 @@ hostname -I
 Then open `http://SERVER-IP:8000` from the other device. Allow TCP port `8000`
 in the firewall for the intended local network only.
 
+### tailscale
+this app can also be served via Tailscale. There are several methods of doing so, but the way that worked for me:
+
+1) serve like normal:
+  ```bash
+    uv run uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+  ```
+2) disable firewall if it hasnt been disabled already (linux only): 
+  ```bash 
+  sudo firewall-cmd --permanent --zone=trusted --add-interface=tailscale0
+  sudo firewall-cmd --reload
+  ```
+3) connect with your phone: 
+  ```url
+    http://100.64.106.104:8000
+  ```
+  or via MagicDNS network :)
+
+
 **Security:** This application can send commands to physical hardware. Do not
 expose it directly to the public internet. Authentication, role restrictions,
 and command validation are still required before using it on a shared or
