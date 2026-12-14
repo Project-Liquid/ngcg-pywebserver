@@ -21,6 +21,9 @@ first:
 uv run uvicorn app.main:app --app-dir backend --reload
 ```
 
+From the repository root, `just run` starts the backend on port 8000 (without
+auto-reload).
+
 During development, open `/dashboard` on the Vite port. Open Python-rendered
 pages such as `/example` and `/files` on the backend port
 (`http://127.0.0.1:8000/example`), because Vite only serves this React
@@ -32,6 +35,9 @@ application.
 pnpm build
 ```
 
+From the repository root, `just build` also syncs the Python environment and
+installs frontend dependencies before building.
+
 The output is written to `dist/`. The FastAPI server serves that directory at
 `/` when it exists at startup, so after building, restart the backend and open
 `http://127.0.0.1:8000`.
@@ -42,6 +48,9 @@ The output is written to `dist/`. The FastAPI server serves that directory at
 pnpm lint
 pnpm build
 ```
+
+From the repository root, `just test` runs these checks plus the backend tests
+and lint.
 
 ## Structure
 

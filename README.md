@@ -83,11 +83,29 @@ other program holding the port before connecting GCGUI.
 - Python 3.12 or newer.
 - [uv](https://docs.astral.sh/uv/).
 - Node.js 20 or newer and [pnpm](https://pnpm.io/) (frontend only).
+- [just](https://github.com/casey/just) (optional; provides the shortcuts in the
+  `justfile`).
 - Git (recommended).
 
 ### Build and run
 
-From the project root:
+From the project root, the `justfile` wraps the common commands. The default
+recipe builds the frontend and starts the server:
+
+```bash
+just
+```
+
+| Command | What it does |
+|---|---|
+| `just` | Run `just build`, then `just run`. |
+| `just build` | `uv sync`, `pnpm -C frontend install`, then `pnpm -C frontend build`. |
+| `just run` | Serve on `127.0.0.1:8000` without auto-reload. |
+| `just host` | Serve on `0.0.0.0:8000` for LAN or Tailscale access. |
+| `just test` | Run all four checks: pytest, ruff, frontend lint, frontend build. |
+| `just firewall-linux` | Trust `tailscale0` in firewalld and reload (firewalld only). |
+
+Run `just --list` to see the recipes. The equivalent commands without `just`:
 
 ```bash
 uv sync
@@ -102,7 +120,8 @@ Open <http://127.0.0.1:8000> for the status homepage,
 Interactive API documentation is at <http://127.0.0.1:8000/docs>.
 
 To open the app from another device on the same network, bind the server to
-the network interface and allow the port through the firewall:
+the network interface and allow the port through the firewall (`just host` is
+the shortcut):
 
 ```bash
 uv run uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
@@ -121,6 +140,9 @@ Run the backend with auto-reload in one terminal:
 ```bash
 uv run uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
 ```
+
+`just run` serves the current build without `--reload`, so use the command
+above while editing backend code.
 
 Run the Vite dev server in another:
 
@@ -241,6 +263,14 @@ data, so every connected browser updates during replay.
 
 ## Testing and checks
 
+Run all four checks with one command:
+
+```bash
+just test
+```
+
+Or run them individually:
+
 ```bash
 uv run pytest -q
 uv run ruff check .
@@ -270,11 +300,12 @@ in the firewall for the intended local network only.
 ### tailscale
 this app can also be served via Tailscale. There are several methods of doing so, but the way that worked for me:
 
-1) serve like normal:
+1) serve like normal (`just host` does the same thing):
   ```bash
     uv run uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
   ```
-2) disable firewall if it hasnt been disabled already (linux only): 
+2) allow the Tailscale interface through firewalld (Linux with firewalld only;
+   `just firewall-linux` does the same thing):
   ```bash 
   sudo firewall-cmd --permanent --zone=trusted --add-interface=tailscale0
   sudo firewall-cmd --reload
@@ -295,6 +326,7 @@ untrusted network.
 
 ```text
 project-root/
+├── justfile                    # task shortcuts (build, run, host, test)
 ├── backend/app/
 │   ├── main.py                 # FastAPI app, lifespan, static frontend
 │   ├── paths.py                # data directory and safe file paths
@@ -356,8 +388,8 @@ The port is missing or already in use. Check `GET /api/serial/info` for the last
 error, close other serial programs, and retry.
 
 **The browser shows the API but no frontend.**
-Build the frontend (`pnpm -C frontend build`) and restart the backend. For
-development, use the Vite dev server instead.
+Build the frontend (`just build` or `pnpm -C frontend build`) and restart the
+backend. For development, use the Vite dev server instead.
 
 **WebSocket keeps reconnecting.**
 Make sure the backend is running and that a reverse proxy forwards `/ws` with
