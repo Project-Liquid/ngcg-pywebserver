@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import DatastreamPanel from './components/DatastreamPanel'
 import NetworkPanel from './components/NetworkPanel'
 import RawSerialWidget from './components/RawSerialWidget'
 import RecordingPanel from './components/RecordingPanel'
@@ -187,6 +188,8 @@ function App() {
               detail={serialDetail}
             />
           </section>
+
+          <DatastreamPanel />
 
           <NetworkPanel />
 

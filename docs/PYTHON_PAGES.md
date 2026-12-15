@@ -14,7 +14,7 @@ option for reports, tables, forms, and diagnostics.
 2. [Create your first page](#part-1--create-your-first-page)
 3. [How templates work](#how-templates-work)
 4. [Fetch information from the backend](#part-2--fetch-information-from-the-backend)
-5. [Serial, recording, replay, config, parser, and path calls](#serial-information)
+5. [Serial, recording, datastream, replay, config, parser, and path calls](#serial-information)
 6. [Browser JavaScript, HTTP, and WebSocket calls](#part-3--fetch-information-from-browser-javascript)
 7. [Common mistakes](#common-mistakes)
 8. [Testing and security](#test-your-page)
@@ -321,8 +321,9 @@ make an HTTP request to `/api/...`.
 ### The three rules
 
 1. **Import the shared manager object.** Do not create a new `SerialManager`,
-   `RecordingManager`, or `ReplayManager`; a new serial manager would compete
-   for the physical port.
+   `RecordingManager`, `ReplayManager`, or `DatastreamManager`; a new serial
+   manager would compete for the physical port, and a new datastream manager
+   would use a different in-memory field list.
 2. **Call the function in the route.** Read the values once per page load.
 3. **Pass the result to the template.** Use `context={...}` and print it with
    `{{ ... }}`.
@@ -334,6 +335,7 @@ from app.api.routes.serial import serial_manager
 from app.services.broadcast_manager import manager as broadcast_manager
 from app.services.config_manager import config_store
 from app.services.data_manager import data_manager
+from app.services.datastream_manager import datastream_manager
 from app.services.recording_manager import recording_manager
 from app.services.replay_manager import replay_manager
 from app.parsers import parse_crtd, parse_csv_log, parse_recording
@@ -381,6 +383,7 @@ Template:
 | Is recording active? | `recording_manager.status()` |
 | Which recordings exist? | `recording_manager.list_recordings()` |
 | What did the device send recently? | `data_manager.recent_lines(25)` |
+| Which CSV/CRTD fields were detected? | `datastream_manager.status()` |
 | What is replay doing? | `replay_manager.status()` |
 | Which layouts are saved? | `config_store.list_configs()` |
 | Parse a recording in Python? | `parse_recording(content, filename)` |
@@ -792,8 +795,8 @@ not interfere with the live reader.
 ### `data_manager.handle_line(line, timestamp=None, record=True)`
 
 Processes one line as if it came from the device: it adds the line to the
-recent buffer, records it when recording is active, broadcasts it to browsers,
-and returns the message dictionary.
+recent buffer, records it when recording is active, updates the server-side
+datastreams, broadcasts it to browsers, and returns the message dictionary.
 
 ```python
 message = data_manager.handle_line("test line")
@@ -813,6 +816,136 @@ message = data_manager.handle_line(
 Use `record=False` for synthetic or replayed data so it is not appended to an
 active recording. Do not call this in a loop to fake hardware in production;
 it is mainly useful for tests and import tools.
+
+---
+
+## Datastream information
+
+A datastream is one field of a raw CSV or CRTD line. `DataManager` feeds every
+live and replayed line to `datastream_manager`, which grows the field list to
+the widest line it has seen and remembers the latest value for each field. The
+browser still receives the original raw `serial_data` messages; datastreams are
+an additional server-side view.
+
+```python
+from app.services.datastream_manager import datastream_manager
+```
+
+### `datastream_manager.status(mode=None)`
+
+Returns the current fields. Omit `mode` for the active mode, or pass `"can"` or
+`"csv"` to inspect one mode.
+
+```python
+status = datastream_manager.status()
+# {
+#   "active_mode": "csv",
+#   "mode": "csv",
+#   "count": 3,
+#   "streams": [
+#     {
+#       "key": "time",
+#       "index": 0,
+#       "name": "time",
+#       "default_name": "time",
+#       "custom_name": "",
+#       "value": "12.345",
+#       "updated_at": "2026-12-02T10:00:00.000Z",
+#     },
+#     ...
+#   ],
+# }
+```
+
+- `key` is the stable field identifier (`time`, `datapoint 1`, `frame`,
+  `can_id`, `byte 1`, ...).
+- `name` is the effective name: the custom name, or the default when none is
+  configured.
+- `value` is the latest raw text for that field. It is `None` when the most
+  recent line for this mode was shorter.
+
+```html
+<p>Detected fields: {{ datastreams.count }}</p>
+<ul>
+  {% for stream in datastreams.streams %}
+    <li>{{ stream.name }}: {{ stream.value if stream.value is not none else "—" }}</li>
+  {% endfor %}
+</ul>
+```
+
+### `datastream_manager.set_names(mode, names)`
+
+Saves custom names for one mode and returns the updated status. An empty name
+restores the default. Names are at most 64 characters and cannot contain
+control characters.
+
+```python
+from app.services.datastream_manager import DatastreamError
+
+try:
+    status = datastream_manager.set_names(
+        "csv",
+        {
+            "time": "Timestamp",
+            "datapoint 1": "Pressure",
+            "datapoint 2": "",
+        },
+    )
+except (ValueError, DatastreamError) as error:
+    print(f"Could not save names: {error}")
+```
+
+The names are stored in `data/datastreams.json` and a `datastreams_status`
+message is broadcast to connected browsers.
+
+### `datastream_manager.handle_line(line, timestamp=None, mode=None)`
+
+Updates the fields from one raw line and returns the status, or `None` when the
+line is not valid CSV/CRTD. `DataManager` calls this for you, so pages normally
+do not need it. `mode` can force `"can"` or `"csv"` for imports and tests.
+
+```python
+status = datastream_manager.handle_line("12.345, 512, 23.7")
+```
+
+### `extract_fields(line, mode=None)`
+
+The parser used by the manager. It returns `(mode, fields)` or `None`.
+
+```python
+from app.services.datastream import extract_fields
+
+extract_fields("12.345, 512, 23.7")
+# ("csv", ["12.345", "512", "23.7"])
+
+extract_fields("4611.387 R11 36 7D 96")
+# ("can", ["4611.387", "R11", "36", "7D", "96"])
+```
+
+Default field names follow the browser parsers:
+
+- **CSV:** `time`, `datapoint 1`, `datapoint 2`, ...
+- **CAN / CRTD:** `time`, `frame`, `can_id`, `byte 1`, `byte 2`, ... The
+  `frame` field is `None` on a line that omits the `R11`/`T29`-style marker.
+
+### `Datastream`
+
+If you need to build one field yourself, import the class. Most pages should
+read the manager's status dictionaries instead.
+
+```python
+from app.services.datastream import Datastream, make_default_stream
+
+stream = Datastream("csv", 1, "datapoint 1", "datapoint 1")
+print(stream.name)       # datapoint 1
+stream.set_name("Pressure")
+print(stream.name)       # Pressure
+stream.update("23.7")
+print(stream.snapshot()) # JSON-ready dictionary
+
+frame = make_default_stream("can", 1)
+print(frame.name)        # frame
+```
 
 ---
 
@@ -1179,6 +1312,7 @@ from app.services.data_manager import (
     make_serial_data_message,
     make_serial_status_message,
 )
+from app.services.datastream_manager import make_datastreams_status_message
 from app.services.recording_manager import make_recording_status_message
 from app.services.replay_manager import make_replay_status_message
 
@@ -1190,6 +1324,9 @@ status_message = make_serial_status_message(
 )
 recording_message = make_recording_status_message(recording_manager.status())
 replay_message = make_replay_status_message(replay_manager.status())
+datastreams_message = make_datastreams_status_message(
+    datastream_manager.status()
+)
 ```
 
 The exact message shapes are in [`PROTOCOL.md`](PROTOCOL.md).
@@ -1358,9 +1495,9 @@ curl -X DELETE http://127.0.0.1:8000/api/config/pitwall
 </script>
 ```
 
-The server sends `hello`, `serial_status`, `recording_status`, and
-`replay_status` immediately after connecting, then live updates. See
-[`PROTOCOL.md`](PROTOCOL.md) for every message type.
+The server sends `hello`, `datastreams_status`, `serial_status`,
+`recording_status`, and `replay_status` immediately after connecting, then
+live updates. See [`PROTOCOL.md`](PROTOCOL.md) for every message type.
 
 ---
 
@@ -1497,6 +1634,8 @@ page on a shared network:
 
 - Example page: `backend/app/pages/routes.py`
 - File browser page: `backend/app/pages/routes.py` (`/files`)
+- Datastream model and manager: `backend/app/services/datastream.py` and
+  `backend/app/services/datastream_manager.py`
 - Base layout: `backend/app/templates/base.html`
 - Example template: `backend/app/templates/example.html`
 - File browser template: `backend/app/templates/files.html`

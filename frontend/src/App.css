@@ -521,6 +521,73 @@
   line-height: 1.4;
 }
 
+.datastream-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 340px;
+  padding-right: 2px;
+  overflow-y: auto;
+}
+
+.datastream-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 9px;
+  border: 1px solid #232936;
+  border-radius: 7px;
+  background: #10141c;
+}
+
+.datastream-meta {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+}
+
+.datastream-key {
+  color: #dfe3ec;
+  font-size: 11px;
+}
+
+.datastream-detail {
+  color: #6f7890;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.datastream-input {
+  flex: 1;
+  min-width: 120px;
+  padding: 7px 9px;
+  border: 1px solid #2f3646;
+  border-radius: 7px;
+  background: #171b25;
+  color: #e7e9ee;
+  font: inherit;
+  font-size: 13px;
+}
+
+.datastream-input:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .datastream-item {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .datastream-meta {
+    min-width: 0;
+  }
+}
+
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;

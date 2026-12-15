@@ -90,11 +90,13 @@ backend/app/
   parsers/                      # server-side CRTD/CSV parsers
   services/
     data_manager.py             # shared data path + recent-line buffer
+    datastream.py               # Datastream model + CSV/CRTD field detection
+    datastream_manager.py       # auto-detected fields + saved names
     broadcast_manager.py        # WebSocket fan-out
     recording_manager.py        # .crtd/.csv recording files
     replay_manager.py           # server-side replay
     config_manager.py           # saved dashboard layouts
-  api/routes/                   # serial, recording, replay, config
+  api/routes/                   # serial, recording, replay, config, datastreams
   api/websocket.py              # /ws endpoint
   pages/routes.py               # Python-rendered HTML pages
   templates/                    # Jinja2 templates (base, example, files)
@@ -111,6 +113,7 @@ docs/PYTHON_PAGES.md            # beginner guide to Python pages
 data/                           # runtime data (gitignored)
   recordings/                   # .crtd and .csv captures
   configurations/               # dashboard layout JSON
+  datastreams.json              # saved CSV/CRTD field names
 migration_reference/            # other original files (reference only)
 ```
 
@@ -135,6 +138,7 @@ serial reader / replay
         -> DataManager.handle_line()
         -> recent-line buffer
         -> active recording
+        -> DatastreamManager (server-side CSV/CRTD fields)
         -> WebSocket broadcast
         -> browser widgets
 ```
@@ -143,6 +147,9 @@ serial reader / replay
   The buffer holds 500 entries and clears on restart.
 - Use `record=False` for synthetic/replayed lines that should not be appended
   to an active recording.
+- `DatastreamManager` grows one `Datastream` per CSV column or CRTD field and
+  stores user names in `data/datastreams.json`. It does not change the raw
+  `serial_data` message or the browser parsers.
 - Browser message shapes are the contract in `docs/PROTOCOL.md`. Change the
   server, React client, and tests together.
 
@@ -304,8 +311,12 @@ GET    /api/config/{name}
 POST   /api/config                 {"name": "...", "config": {...}}
 DELETE /api/config/{name}
 
-GET    /ws                         # hello, serial_status, recording_status,
-                                   # replay_status, serial_data
+GET    /api/datastreams            # ?mode=can|csv; detected fields + names
+PUT    /api/datastreams            {"mode": "csv", "names": {...}}
+
+GET    /ws                         # hello, datastreams_status, serial_status,
+                                   # recording_status, replay_status,
+                                   # serial_data
 GET    /example                    # Python/Jinja example page
 GET    /files                      # read-only data browser
 GET    /files/download?path=...    # download one file
@@ -319,8 +330,10 @@ must be ignored by clients.
 User-facing changes usually require more than code:
 
 - `README.md` — overview, quick start, API table, layout, troubleshooting.
-- `docs/PROTOCOL.md` — HTTP/WebSocket request and response shapes.
-- `docs/PYTHON_PAGES.md` — Python page guide and manager call snippets.
+- `docs/PROTOCOL.md` — HTTP/WebSocket request and response shapes, including
+  `datastreams_status` and `/api/datastreams`.
+- `docs/PYTHON_PAGES.md` — Python page guide and manager call snippets,
+  including `datastream_manager`.
 - `docs/API_GUIDE.md` — how to add HTTP routes, including math, self-calls,
   Python libraries, and external programs.
 - `frontend/README.md` — frontend structure and development notes.
@@ -336,7 +349,8 @@ Backend tests live in `tests/`. They import `app` directly (pytest config adds
 `backend` to `sys.path`) and use `fastapi.testclient.TestClient`.
 
 - Use `tmp_path` for recording/config directories and monkeypatch the shared
-  manager's `directory` attribute.
+  manager's `directory` attribute. For datastream tests, pass a temporary
+  `path` to `DatastreamManager` instead of writing `data/datastreams.json`.
 - Stop any active recording in a fixture or at test start to avoid cross-test
   state.
 - Monkeypatch page globals such as `pages.FILES_ROOT` for file-browser tests.

@@ -5,6 +5,7 @@ from collections import deque
 from datetime import UTC, datetime
 
 from app.services.broadcast_manager import manager as broadcast_manager
+from app.services.datastream_manager import datastream_manager
 from app.services.recording_manager import recording_manager
 
 
@@ -48,22 +49,25 @@ class DataManager:
 
     The optional managers are duck-typed. A recording manager must provide
     ``is_recording() -> bool`` and ``record_line(line)``. A broadcast manager
-    must provide ``broadcast(message)``.
+    must provide ``broadcast(message)``. A datastream manager must provide
+    ``handle_line(line, timestamp)``.
 
     The serial manager should hand every received line to ``handle_line``.
     That method preserves the line, sends it to the recording manager when a
-    recording is active, and sends the formatted message to the broadcast
-    manager for connected browser clients.
+    recording is active, updates the parsed datastreams, and sends the
+    formatted message to the broadcast manager for connected browser clients.
     """
 
     def __init__(
         self,
         recording_manager=None,
         broadcast_manager=None,
+        datastream_manager=None,
         history_size: int = 500,
     ):
         self.recording_manager = recording_manager
         self.broadcast_manager = broadcast_manager
+        self.datastream_manager = datastream_manager
         # Keep a small in-memory history so a Python page can show recent
         # lines on its first render. It is cleared when the server restarts.
         self._history: deque[dict[str, str]] = deque(maxlen=max(1, history_size))
@@ -85,6 +89,10 @@ class DataManager:
         not append the same data to an active recording.
         """
         raw_line = line.rstrip("\r\n")
+        if timestamp is None:
+            # Resolve the wall-clock time once so the raw message and the
+            # datastream updates describe the same instant.
+            timestamp = datetime.now(UTC)
         message = make_serial_data_message(raw_line, timestamp)
 
         with self._history_lock:
@@ -96,6 +104,9 @@ class DataManager:
             and self.recording_manager.is_recording()
         ):
             self.recording_manager.record_line(raw_line)
+
+        if self.datastream_manager is not None:
+            self.datastream_manager.handle_line(raw_line, timestamp)
 
         if self.broadcast_manager is not None:
             self.broadcast_manager.broadcast(message)
@@ -122,4 +133,5 @@ class DataManager:
 data_manager = DataManager(
     recording_manager=recording_manager,
     broadcast_manager=broadcast_manager,
+    datastream_manager=datastream_manager,
 )

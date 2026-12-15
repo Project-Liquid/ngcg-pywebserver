@@ -70,6 +70,25 @@ export interface ReplayStatus {
   error: string | null
 }
 
+export type DatastreamMode = 'can' | 'csv'
+
+export interface DatastreamInfo {
+  key: string
+  index: number
+  name: string
+  default_name: string
+  custom_name: string
+  value: string | null
+  updated_at: string | null
+}
+
+export interface DatastreamsStatus {
+  active_mode: DatastreamMode
+  mode: DatastreamMode
+  count: number
+  streams: DatastreamInfo[]
+}
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 export class ApiError extends Error {
@@ -223,5 +242,18 @@ export const api = {
       postJson<ReplayStatus>('/api/replay/seek', { index }),
     step: (index: number) =>
       postJson<ReplayStatus>('/api/replay/step', { index }),
+  },
+
+  datastreams: {
+    get: (mode?: DatastreamMode) =>
+      request<DatastreamsStatus>(
+        `/api/datastreams${mode ? `?mode=${encodeURIComponent(mode)}` : ''}`,
+      ),
+    save: (mode: DatastreamMode, names: Record<string, string>) =>
+      request<DatastreamsStatus>('/api/datastreams', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, names }),
+      }),
   },
 }

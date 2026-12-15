@@ -14,12 +14,13 @@ Connect to:
 ws://SERVER:8000/ws
 ```
 
-The server sends four messages immediately after a browser connects:
+The server sends five messages immediately after a browser connects:
 
 1. `hello`
-2. `serial_status`
-3. `recording_status`
-4. `replay_status`
+2. `datastreams_status`
+3. `serial_status`
+4. `recording_status`
+5. `replay_status`
 
 After that, it pushes live data and status changes. Every message is a JSON
 object with a `type` string. Unknown message types should be ignored by
@@ -33,6 +34,39 @@ clients.
   "message": "WebSocket connected"
 }
 ```
+
+### `datastreams_status`
+
+Sent on connect and whenever the active mode, the number of detected fields,
+or saved names change. Values are updated for every line, but the message is
+only pushed when one of those changes.
+
+```json
+{
+  "type": "datastreams_status",
+  "active_mode": "csv",
+  "mode": "csv",
+  "count": 3,
+  "streams": [
+    {
+      "key": "time",
+      "index": 0,
+      "name": "time",
+      "default_name": "time",
+      "custom_name": "",
+      "value": "12.345",
+      "updated_at": "2026-11-30T05:02:54.194Z"
+    }
+  ]
+}
+```
+
+`mode` is the mode described by this message. `active_mode` is the mode of the
+most recent CSV/CRTD line, or the last saved mode before new data arrives.
+`key` is the stable field identifier, `name` is the effective name (custom or
+default), and `value` is the latest raw text for that field. The raw
+`serial_data` messages are unchanged; browser widgets still parse them
+directly.
 
 ### `serial_status`
 
@@ -342,6 +376,51 @@ Save request:
 Names are limited to letters, numbers, dots, dashes, and underscores. Path
 separators and traversal are rejected. Configuration files are stored as JSON
 under `data/configurations/`.
+
+### Datastreams
+
+```http
+GET /api/datastreams
+GET /api/datastreams?mode=can
+GET /api/datastreams?mode=csv
+PUT /api/datastreams
+```
+
+The server mirrors each field of an incoming CSV or CRTD line into a
+`Datastream`. The number of streams is detected automatically from the widest
+line seen for each mode:
+
+- **CSV:** the fields are the comma-separated columns. Column 0 is `time`;
+  later columns default to `datapoint 1`, `datapoint 2`, and so on.
+- **CAN / CRTD:** the fields are `time`, `frame` (`R11`, `R29`, `T29`, ...),
+  `can_id`, then `byte 1` through the widest data frame seen. When a line omits
+  the frame marker, the `frame` field is `null` for that line.
+
+`GET` without a mode returns the active mode: the mode of the most recent
+line, or the last saved mode before new data arrives. The response is
+the same shape as the WebSocket `datastreams_status` message, without the
+`type` field. A field without a custom name reports its `default_name` as its
+`name` and an empty `custom_name`.
+
+Save request:
+
+```json
+{
+  "mode": "csv",
+  "names": {
+    "time": "Timestamp",
+    "datapoint 1": "Pressure",
+    "datapoint 2": ""
+  }
+}
+```
+
+A blank name restores the default. Names are stored in
+`data/datastreams.json` together with the field counts at the time of the
+save, so the homepage can show that layout again before new data arrives.
+The counts are re-detected from incoming lines at runtime. Unknown keys are
+ignored, and names longer than 64 characters or containing control characters
+are rejected with HTTP `422`.
 
 ## HTML pages
 

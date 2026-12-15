@@ -6,6 +6,8 @@
  * Set `VITE_WS_URL` to override it, for example `ws://192.168.1.20:8000/ws`.
  */
 
+import type { DatastreamsStatus } from './api'
+
 export type WebSocketState = 'connecting' | 'connected' | 'disconnected'
 
 export interface HelloMessage {
@@ -56,6 +58,10 @@ export interface ReplayStatusMessage {
   error?: string | null
 }
 
+export interface DatastreamsStatusMessage extends DatastreamsStatus {
+  type: 'datastreams_status'
+}
+
 export interface UnknownMessage {
   type: string
   [key: string]: unknown
@@ -68,6 +74,7 @@ export type ServerMessage =
   | SerialStatusMessage
   | RecordingStatusMessage
   | ReplayStatusMessage
+  | DatastreamsStatusMessage
   | UnknownMessage
 
 type Listener<T> = (value: T) => void
@@ -109,6 +116,9 @@ export class WebSocketClient {
     Listener<RecordingStatusMessage>
   >()
   private readonly replayStatusListeners = new Set<Listener<ReplayStatusMessage>>()
+  private readonly datastreamsStatusListeners = new Set<
+    Listener<DatastreamsStatusMessage>
+  >()
   private readonly stateListeners = new Set<Listener<WebSocketState>>()
 
   get state(): WebSocketState {
@@ -228,6 +238,13 @@ export class WebSocketClient {
     }
   }
 
+  onDatastreamsStatus(listener: Listener<DatastreamsStatusMessage>): () => void {
+    this.datastreamsStatusListeners.add(listener)
+    return () => {
+      this.datastreamsStatusListeners.delete(listener)
+    }
+  }
+
   onStateChange(listener: Listener<WebSocketState>): () => void {
     this.stateListeners.add(listener)
     listener(this.currentState)
@@ -282,6 +299,11 @@ export class WebSocketClient {
     } else if (parsed.type === 'replay_status') {
       const message = parsed as ReplayStatusMessage
       for (const listener of this.replayStatusListeners) {
+        listener(message)
+      }
+    } else if (parsed.type === 'datastreams_status') {
+      const message = parsed as DatastreamsStatusMessage
+      for (const listener of this.datastreamsStatusListeners) {
         listener(message)
       }
     }

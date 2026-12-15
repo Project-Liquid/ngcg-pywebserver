@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.routes.config import router as config_router
+from app.api.routes.datastreams import router as datastreams_router
 from app.api.routes.network import router as network_router
 from app.api.routes.recording import router as recording_router
 from app.api.routes.replay import router as replay_router
@@ -48,6 +49,7 @@ app.include_router(network_router)
 app.include_router(recording_router)
 app.include_router(replay_router)
 app.include_router(config_router)
+app.include_router(datastreams_router)
 app.include_router(pages_router)
 app.include_router(websocket_router)
 

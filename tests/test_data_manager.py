@@ -25,6 +25,14 @@ class FakeBroadcaster:
         self.messages.append(message)
 
 
+class FakeDatastreams:
+    def __init__(self):
+        self.lines = []
+
+    def handle_line(self, line, timestamp):
+        self.lines.append((line, timestamp))
+
+
 def test_make_serial_data_message():
     timestamp = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
@@ -70,6 +78,25 @@ def test_handle_line_generates_utc_timestamp_by_default():
     assert message["timestamp"].endswith("Z")
     parsed = datetime.fromisoformat(message["timestamp"])
     assert parsed.tzinfo is not None
+
+
+def test_handle_line_uses_same_timestamp_for_message_and_datastreams():
+    class TimestampDatastreams:
+        def __init__(self):
+            self.timestamp = None
+
+        def handle_line(self, _line, timestamp):
+            self.timestamp = timestamp
+
+    datastreams = TimestampDatastreams()
+    message = DataManager(datastream_manager=datastreams).handle_line(
+        "12.345, 512"
+    )
+
+    assert datastreams.timestamp is not None
+    assert message["timestamp"] == datastreams.timestamp.isoformat().replace(
+        "+00:00", "Z"
+    )
 
 
 def test_handle_line_records_line_when_recording_is_active():
@@ -124,6 +151,17 @@ def test_handle_line_broadcasts_each_line_separately():
     assert [message["data"] for message in broadcaster.messages] == ["one", "two"]
 
 
+def test_handle_line_updates_datastreams():
+    datastreams = FakeDatastreams()
+    manager = DataManager(datastream_manager=datastreams)
+    timestamp = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+    message = manager.handle_line("12.345, 512\r\n", timestamp)
+
+    assert message["data"] == "12.345, 512"
+    assert datastreams.lines == [("12.345, 512", timestamp)]
+
+
 def test_handle_line_can_skip_recording_for_replay():
     recorder = FakeRecorder(recording=True)
     manager = DataManager(recording_manager=recorder)
@@ -131,6 +169,18 @@ def test_handle_line_can_skip_recording_for_replay():
     manager.handle_line("replayed\r\n", record=False)
 
     assert recorder.lines == []
+
+
+def test_handle_line_updates_datastreams_for_replay():
+    datastreams = FakeDatastreams()
+    manager = DataManager(datastream_manager=datastreams)
+
+    manager.handle_line("0.000 R11 01 02", record=False)
+
+    line, timestamp = datastreams.lines[0]
+    assert line == "0.000 R11 01 02"
+    assert timestamp is not None
+    assert timestamp.tzinfo is not None
 
 
 def test_recent_lines_returns_latest_messages_in_order():

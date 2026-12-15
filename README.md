@@ -41,6 +41,8 @@ the server computer touches the hardware.
   tablet, or another computer on the LAN.
 - Browser-side CAN/CRTD and CSV parsers fed by live and replayed WebSocket
   data.
+- Server-side `Datastream` objects that auto-detect CSV columns or CRTD fields
+  and can be renamed from the homepage at `/`.
 - Optional single-server deployment: FastAPI serves both the built React app
   and the Python pages.
 
@@ -60,6 +62,7 @@ Arduino / CAN adapter / serial device
         Python server (FastAPI)
         - SerialManager (one physical port)
         - DataManager (one distribution point)
+        - DatastreamManager -> auto-detected CSV/CRTD fields
         - RecordingManager -> data/recordings/
         - ReplayManager -> same live data path
         - ConnectionManager -> WebSocket clients
@@ -165,7 +168,8 @@ Runtime files are written under `data/` in the project root:
 ```text
 data/
 ├── recordings/       # .crtd and .csv captures
-└── configurations/   # dashboard JSON files
+├── configurations/   # dashboard JSON files
+└── datastreams.json  # saved CSV/CRTD field names
 ```
 
 `data/` is ignored by Git. To use a different location, set
@@ -174,6 +178,21 @@ data/
 ```bash
 GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 ```
+
+## Datastreams
+
+Every field of an incoming CSV or CRTD line is mirrored into a server-side
+`Datastream`. The number of streams grows automatically to the widest line seen
+in each mode:
+
+- **CSV:** `time`, `datapoint 1`, `datapoint 2`, ...
+- **CAN / CRTD:** `time`, `frame`, `can_id`, `byte 1`, `byte 2`, ...
+
+Open the homepage at `/` to rename them. Blank names use the defaults, and
+saved names are stored in `data/datastreams.json`. The dashboard and raw serial
+widgets still receive the original `serial_data` messages and parse them in the
+browser, so nothing else changes when you rename a datastream. See
+[`docs/PROTOCOL.md`](docs/PROTOCOL.md) for the HTTP and WebSocket shapes.
 
 ## HTTP API
 
@@ -207,6 +226,8 @@ GCGUI_DATA_DIR=/srv/gcgui-data uv run uvicorn app.main:app --app-dir backend
 | `GET` | `/api/config/{name}` | Load one configuration. |
 | `POST` | `/api/config` | Save `{"name": "...", "config": {...}}`. |
 | `DELETE` | `/api/config/{name}` | Delete one configuration. |
+| `GET` | `/api/datastreams` | Auto-detected CSV/CRTD fields; optional `?mode=can` or `?mode=csv`. |
+| `PUT` | `/api/datastreams` | Save names: `{"mode": "csv", "names": {...}}`. |
 
 The WebSocket endpoint is `/ws`. Message shapes and examples are documented in
 [`docs/PROTOCOL.md`](docs/PROTOCOL.md).
@@ -337,6 +358,8 @@ project-root/
 │   │   └── csv_parser.py
 │   ├── services/
 │   │   ├── data_manager.py
+│   │   ├── datastream.py
+│   │   ├── datastream_manager.py
 │   │   ├── broadcast_manager.py
 │   │   ├── recording_manager.py
 │   │   ├── replay_manager.py
@@ -355,6 +378,7 @@ project-root/
 │   ├── components/             # dashboard widgets and control panels
 │   │   ├── Editor.jsx          # pan, zoom, drag, resize
 │   │   ├── Palette.jsx         # add-widget menu
+│   │   ├── DatastreamPanel.tsx # homepage CSV/CRTD field naming
 │   │   └── parsers/            # browser-side CAN/CRTD and CSV parsers
 │   ├── hooks/                  # shared React hooks
 │   ├── services/               # HTTP and WebSocket clients
