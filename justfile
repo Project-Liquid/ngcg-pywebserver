@@ -40,3 +40,12 @@ test:
 firewall-linux:
     sudo firewall-cmd --permanent --zone=trusted --add-interface=tailscale0
     sudo firewall-cmd --reload
+
+clean:
+    pnpm -C frontend clean
+    uvx pyclean . --debris
+    rm -rf .venv
+
+rebuild:
+    @just --justfile {{justfile()}} clean
+    @just --justfile {{justfile()}} build
