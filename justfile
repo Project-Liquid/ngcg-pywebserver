@@ -2,6 +2,7 @@
 
 # Build dependencies and the frontend, then start the server
 [default]
+[no-exit-message]
 default:
     @just --justfile {{justfile()}} build
     @just --justfile {{justfile()}} run
@@ -13,12 +14,20 @@ build:
     pnpm -C frontend build
 
 # Serve the built app on 127.0.0.1:8000
+[no-exit-message]
 run:
     uv run uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+    if [ $status -eq 130 ]; then
+    echo "server finished; killed with SIGINT; bye bye!"
+    fi
 
 # Serve the built app on 0.0.0.0:8000 for LAN or Tailscale access
+[no-exit-message]
 host:
     uv run uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+    if [ $status -eq 130 ]; then
+    echo "server finished; killed with SIGINT; bye bye!"
+    fi
 
 # Run backend tests, backend lint, frontend lint, and frontend build
 test:
