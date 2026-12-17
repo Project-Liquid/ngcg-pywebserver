@@ -244,7 +244,7 @@ page can call the shared backend services directly instead of making HTTP
 requests to itself.
 
 - Example page: <http://127.0.0.1:8000/example>
-- Read-only file browser: <http://127.0.0.1:8000/files>
+- File browser and Python runner: <http://127.0.0.1:8000/files>
 - Source: `backend/app/pages/routes.py` and `backend/app/templates/`
 - Beginner guide: [`docs/PYTHON_PAGES.md`](docs/PYTHON_PAGES.md)
 
@@ -252,9 +252,11 @@ The guide starts with “create your first page,” then explains how to fetch
 serial, recording, replay, configuration, parser, and WebSocket information,
 with a code snippet for every available call.
 
-The `/files` page is a complete example of a read-only Python page. It browses
-only the runtime data directory and streams downloads with `FileResponse`; it
-cannot write, rename, or delete files.
+The `/files` page is a complete example of a Python page. It browses only the
+runtime data directory, streams downloads with `FileResponse`, and can run
+`.py` files stored under `data/` with the server's Python interpreter (30-second
+timeout, stdout/stderr shown on the page). It does not write, rename, or delete
+files itself, but executed scripts run with the server's permissions.
 
 ## Recording formats
 

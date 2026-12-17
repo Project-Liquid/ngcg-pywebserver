@@ -193,15 +193,18 @@ device-provided text.
 
 ### File browser
 
-`/files` is a read-only HTML browser rooted at `DATA_DIR`. It lists folders and
-files, follows subdirectories through the `path` query parameter, and serves
-downloads through `GET /files/download?path=...`.
+`/files` is an HTML browser rooted at `DATA_DIR`. It lists folders and files,
+follows subdirectories through the `path` query parameter, serves downloads
+through `GET /files/download?path=...`, and can run `.py` files with
+`POST /files/execute?path=...` (server Python interpreter, 30-second timeout,
+stdout/stderr rendered on the page).
 
 - `FILES_ROOT` is `DATA_DIR`; do not widen it to the project root or `/`.
 - `_resolve_files_path()` rejects absolute paths, `..`, backslashes, NUL, and
   symlinks that escape the root.
-- The page must stay read-only. Deletion and upload belong in dedicated routes
-  with explicit authorization.
+- The browser itself must not write, rename, or delete files. Executed scripts
+  run with the server's permissions; deletion and upload belong in dedicated
+  routes with explicit authorization.
 - `recording_manager.resolve()` and `config_store.resolve()` remain the safe
   path helpers for recordings and configurations.
 
@@ -318,8 +321,9 @@ GET    /ws                         # hello, datastreams_status, serial_status,
                                    # recording_status, replay_status,
                                    # serial_data
 GET    /example                    # Python/Jinja example page
-GET    /files                      # read-only data browser
+GET    /files                      # data browser
 GET    /files/download?path=...    # download one file
+POST   /files/execute?path=...     # run one .py file under data/
 ```
 
 All WebSocket messages are JSON objects with a `type` field. Unknown types

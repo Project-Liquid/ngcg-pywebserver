@@ -135,3 +135,73 @@ def test_files_download_rejects_a_folder(tmp_path, monkeypatch):
     response = client.get("/files/download", params={"path": "recordings"})
 
     assert response.status_code == 404
+
+
+def test_files_page_shows_python_runner(tmp_path, monkeypatch):
+    monkeypatch.setattr(pages, "FILES_ROOT", tmp_path)
+    user = tmp_path / "user"
+    user.mkdir()
+    (user / "hello.py").write_text('print("hello")', encoding="utf-8")
+    (user / "notes.txt").write_text("notes", encoding="utf-8")
+
+    response = client.get("/files", params={"path": "user"})
+
+    assert response.status_code == 200
+    assert "/files/execute?path=user/hello.py" in response.text
+    assert "execute python file" in response.text
+    assert "/files/execute?path=user/notes.txt" not in response.text
+
+
+def test_execute_python_file_returns_output(tmp_path, monkeypatch):
+    monkeypatch.setattr(pages, "FILES_ROOT", tmp_path)
+    script = tmp_path / "hello.py"
+    script.write_text('print("hello runner")\nprint("oops", file=__import__("sys").stderr)\n', encoding="utf-8")
+
+    response = client.post("/files/execute", params={"path": "hello.py"})
+
+    assert response.status_code == 200
+    assert "hello runner" in response.text
+    assert "oops" in response.text
+    assert "exit 0" in response.text
+    assert "hello.py" in response.text
+
+
+def test_execute_python_file_reports_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(pages, "FILES_ROOT", tmp_path)
+    (tmp_path / "broken.py").write_text(
+        'raise SystemExit("failed hard")', encoding="utf-8"
+    )
+
+    response = client.post("/files/execute", params={"path": "broken.py"})
+
+    assert response.status_code == 200
+    assert "failed hard" in response.text
+    assert "exit 1" in response.text
+
+
+def test_execute_python_file_times_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(pages, "FILES_ROOT", tmp_path)
+    monkeypatch.setattr(pages, "PYTHON_EXECUTE_TIMEOUT", 0.2)
+    (tmp_path / "slow.py").write_text("import time\ntime.sleep(5)\n", encoding="utf-8")
+
+    response = client.post("/files/execute", params={"path": "slow.py"})
+
+    assert response.status_code == 200
+    assert "timed out" in response.text
+
+
+def test_execute_python_file_rejects_non_python_and_unsafe_paths(
+    tmp_path, monkeypatch
+):
+    root = tmp_path / "data"
+    root.mkdir()
+    monkeypatch.setattr(pages, "FILES_ROOT", root)
+    (root / "notes.txt").write_text("notes", encoding="utf-8")
+    (tmp_path / "secret.py").write_text('print("secret")', encoding="utf-8")
+
+    wrong_suffix = client.post("/files/execute", params={"path": "notes.txt"})
+    assert wrong_suffix.status_code == 400
+
+    for path in ("../secret.py", "/etc/passwd", "missing.py"):
+        response = client.post("/files/execute", params={"path": path})
+        assert response.status_code == 404

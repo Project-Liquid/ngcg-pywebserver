@@ -1626,7 +1626,10 @@ page on a shared network:
 - Keep `127.0.0.1` for local testing. Use `0.0.0.0` only on a trusted local
   network, with a firewall.
 - Remember that a Python page runs with the same permissions as the server,
-  including access to `data/`.
+  including access to `data/`. The `/files` page can execute `.py` files under
+  `data/` (`POST /files/execute?path=...`) with the server's Python interpreter;
+  scripts run with the server's permissions and have a 30-second timeout. Do
+  not expose this runner on an untrusted network.
 
 ---
 

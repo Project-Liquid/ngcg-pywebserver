@@ -6,6 +6,8 @@ requests to this same server. The example below shows both a status lookup and
 a recent raw-serial-data lookup.
 """
 
+import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
@@ -30,6 +32,9 @@ templates = Jinja2Templates(directory=TEMPLATES_DIR)
 # keeps recordings and configurations downloadable without exposing the source
 # tree or arbitrary server files.
 FILES_ROOT = DATA_DIR
+
+# Maximum number of seconds a user Python script may run from /files.
+PYTHON_EXECUTE_TIMEOUT = 30.0
 
 
 def get_raw_serial_data(limit: int = 25) -> list[dict[str, str]]:
@@ -106,9 +111,11 @@ def _file_entry(entry: Path, root: Path) -> dict | None:
 
     is_dir = resolved.is_dir()
     relative = resolved.relative_to(root).as_posix()
+    suffix = "" if is_dir else resolved.suffix.lower()
     return {
         "name": entry.name,
         "is_dir": is_dir,
+        "suffix": suffix,
         "size_label": "" if is_dir else _format_size(stat.st_size),
         "modified": datetime.fromtimestamp(stat.st_mtime, tz=UTC)
         .isoformat(timespec="seconds")
@@ -117,17 +124,14 @@ def _file_entry(entry: Path, root: Path) -> dict | None:
         "download_url": None
         if is_dir
         else "/files/download?path=" + quote(relative),
+        "execute_url": "/files/execute?path=" + quote(relative)
+        if suffix == ".py"
+        else None,
     }
 
 
-@router.get("/files", response_class=HTMLResponse)
-def files_page(request: Request, path: str = "") -> HTMLResponse:
-    """Browse and download files under the server's data directory."""
-    root = FILES_ROOT.resolve()
-    directory = _resolve_files_path(path)
-    if not directory.is_dir():
-        raise HTTPException(status_code=404, detail="Folder not found")
-
+def _files_context(root: Path, directory: Path) -> dict:
+    """Build the template context for a directory listing."""
     try:
         children = list(directory.iterdir())
     except OSError as error:
@@ -155,16 +159,93 @@ def files_page(request: Request, path: str = "") -> HTMLResponse:
         parent = "/".join(parts[:-1])
         parent_url = "/files" if not parent else "/files?path=" + quote(parent)
 
+    return {
+        "entries": entries,
+        "breadcrumbs": breadcrumbs,
+        "parent_url": parent_url,
+        "directory": str(directory),
+        "relative_path": "/".join(parts),
+    }
+
+
+@router.get("/files", response_class=HTMLResponse)
+def files_page(request: Request, path: str = "") -> HTMLResponse:
+    """Browse and download files under the server's data directory."""
+    root = FILES_ROOT.resolve()
+    directory = _resolve_files_path(path)
+    if not directory.is_dir():
+        raise HTTPException(status_code=404, detail="Folder not found")
+
     return templates.TemplateResponse(
         request=request,
         name="files.html",
-        context={
-            "entries": entries,
-            "breadcrumbs": breadcrumbs,
-            "parent_url": parent_url,
-            "directory": str(directory),
-            "relative_path": "/".join(parts),
-        },
+        context=_files_context(root, directory),
+    )
+
+
+def _output_text(value: str | bytes | None) -> str:
+    """Normalize captured subprocess output to text."""
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    return value
+
+
+@router.post("/files/execute", response_class=HTMLResponse)
+def execute_python_file(request: Request, path: str = "") -> HTMLResponse:
+    """Run a Python file under the data directory and show its output."""
+    root = FILES_ROOT.resolve()
+    resolved = _resolve_files_path(path)
+    if not resolved.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    if resolved.suffix.lower() != ".py":
+        raise HTTPException(status_code=400, detail="Only .py files can be executed")
+
+    stdout = ""
+    stderr = ""
+    returncode: int | None = None
+    timed_out = False
+
+    try:
+        completed = subprocess.run(
+            [sys.executable, str(resolved)],
+            cwd=str(resolved.parent),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=PYTHON_EXECUTE_TIMEOUT,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        timed_out = True
+        stdout = _output_text(error.stdout)
+        stderr = _output_text(error.stderr)
+        timeout_message = f"Timed out after {PYTHON_EXECUTE_TIMEOUT:g} seconds."
+        stderr = f"{stderr.rstrip()}\n{timeout_message}".lstrip()
+    except OSError as error:
+        returncode = -1
+        stderr = f"Could not start Python: {error}"
+    else:
+        returncode = completed.returncode
+        stdout = _output_text(completed.stdout)
+        stderr = _output_text(completed.stderr)
+
+    execution = {
+        "name": resolved.name,
+        "relative_path": resolved.relative_to(root).as_posix(),
+        "returncode": returncode,
+        "timed_out": timed_out,
+        "stdout": stdout,
+        "stderr": stderr,
+    }
+    context = _files_context(root, resolved.parent)
+    context["execution"] = execution
+    return templates.TemplateResponse(
+        request=request,
+        name="files.html",
+        context=context,
     )
 
 

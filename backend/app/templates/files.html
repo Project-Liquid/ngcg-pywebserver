@@ -25,6 +25,33 @@
     <p><a class="button" href="{{ parent_url }}">↑ Parent folder</a></p>
   {% endif %}
 
+  {% if execution %}
+    <div class="card">
+      <h2>Python output: {{ execution.name }}</h2>
+      <p>
+        {% if execution.timed_out %}
+          <span class="pill warn">timed out</span>
+        {% elif execution.returncode == 0 %}
+          <span class="pill good">exit 0</span>
+        {% else %}
+          <span class="pill bad">exit {{ execution.returncode }}</span>
+        {% endif %}
+        <span class="muted">{{ execution.relative_path }}</span>
+      </p>
+      {% if execution.stdout %}
+        <h3>stdout</h3>
+        <pre><code>{{ execution.stdout }}</code></pre>
+      {% endif %}
+      {% if execution.stderr %}
+        <h3>stderr</h3>
+        <pre><code>{{ execution.stderr }}</code></pre>
+      {% endif %}
+      {% if not execution.stdout and not execution.stderr %}
+        <p class="empty">The script produced no output.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
   <div class="card">
     {% if entries %}
       <div class="table-wrap">

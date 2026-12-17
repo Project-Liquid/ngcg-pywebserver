@@ -431,7 +431,7 @@ The server can return server-rendered HTML as well as JSON:
 | `/` | React | Status homepage. |
 | `/dashboard` | React | Full configurable widget dashboard. |
 | `/example` | FastAPI + Jinja2 | Python page example with live backend values. |
-| `/files` | FastAPI + Jinja2 | Read-only browser/downloader for files under `data/`. |
+| `/files` | FastAPI + Jinja2 | Browser/downloader for files under `data/`; can execute `.py` files via `POST /files/execute?path=...`. |
 | `/docs` | FastAPI | Interactive API documentation. |
 
 Explicit FastAPI routes are matched before the SPA static-file mount, so a
