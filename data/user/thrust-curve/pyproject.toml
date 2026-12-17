@@ -1,0 +1,13 @@
+[project]
+name = "thrust-curve"
+version = "0.1.0"
+requires-python = ">=3.15"
+dependencies = [
+    "coolprop>=8.1.0",
+    "dataclasses>=0.8",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+    "pathlib>=1.0.1",
+    "scipy>=1.18.1",
+    "typing>=3.10.0.0",
+]
