@@ -1,0 +1,24 @@
+
+[default]
+[no-exit-message]
+default:
+    @just --justfile {{justfile()}} build
+    @just --justfile {{justfile()}} run
+
+build:
+    uv sync
+
+run:
+    python ./updatedThrustCurves.py
+
+timed:
+    time @just --justfile {{justfile()}} run
+
+check:
+    ruff check .
+
+fix:
+    ruff check . --fix
+
+fix-unsafe:
+    ruff check . --fix --unsafe-fixes
