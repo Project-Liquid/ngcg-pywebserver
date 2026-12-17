@@ -10,7 +10,8 @@ wheels/
 .venv
 
 # Runtime data (recordings, saved dashboards)
-data/
+data/*
+!data/user
 
 # Tool caches
 .pytest_cache/

@@ -40,13 +40,19 @@
           <tbody>
             {% for entry in entries %}
               <tr>
-                <td>
-                  {% if entry.is_dir %}
-                    <a href="{{ entry.url }}">📁 {{ entry.name }}</a>
-                  {% else %}
-                    <a href="{{ entry.download_url }}">📄 {{ entry.name }}</a>
-                  {% endif %}
-                </td>
+                  <td>
+                    {% if entry.is_dir %}
+                      <a href="{{ entry.url }}">📁 {{ entry.name }}</a>
+                    {% elif entry.suffix == ".py" %}
+                      <span>🐍 {{ entry.name }}</span>
+                      <form method="post" action="{{ entry.execute_url }}" style="display: inline;">
+                        <button type="submit">execute python file</button>
+                      </form>
+                      <a href="{{ entry.download_url }}" download>download python file</a>
+                    {% else %}
+                      <a href="{{ entry.download_url }}">📄 {{ entry.name }}</a>
+                    {% endif %}
+                  </td>
                 <td>{{ entry.size_label or "—" }}</td>
                 <td>{{ entry.modified }}</td>
                 <td>

@@ -146,11 +146,14 @@ function App() {
               <p>Browser dashboard for the FastAPI serial server.</p>
             </div>
             <div className="app-header-actions">
-              <a className="refresh-button dashboard-link" href="/dashboard">
+              <a className="refresh-button dashboard-link" target='_blank' href="/dashboard">
                 Open dashboard
               </a>
-              <a className="refresh-button" href="/example">
+              {/*<a className="refresh-button" href="/example">
                 Python example
+              </a>*/}
+              <a className = "refresh-button dashboard-link" target='_blank' href = "/files">
+                open files
               </a>
               <button
                 type="button"
