@@ -38,20 +38,18 @@ The script checks and prints that consistency at startup instead of silently cha
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Optional, Dict, List, Tuple
-from pathlib import Path
-from bisect import bisect_right
 import csv
 import math
+from bisect import bisect_right
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from CoolProp.CoolProp import PropsSI
 
 try:
     import numpy as np
+    from scipy.optimize import brentq, minimize_scalar
     from scipy.spatial import cKDTree
-    from scipy.optimize import minimize_scalar
-    from scipy.optimize import minimize_scalar, brentq
     SCIPY_AVAILABLE = True
 except ImportError:
     np = None
@@ -80,8 +78,8 @@ def k_to_f(temp_k: float) -> float:
 # CLASS DEFINITIONS
 @dataclass
 class RestrictionConfig:
-    cga_cv: Optional[float] = None
-    orifice_diameter_in: Optional[float] = None
+    cga_cv: float | None = None
+    orifice_diameter_in: float | None = None
     orifice_cd: float = 0.62
     regen_k: float = 0.0
     feedlines: float = 0.0
@@ -393,7 +391,7 @@ def lookup_delivered_performance(sim, phase_case, pc_psia, of_ratio):
 # Saturated tank thermodynamics
 # -----------------------------------------------------------------------------
 
-def sat_props(fluid: str, temp_k: float) -> Dict[str, float]:
+def sat_props(fluid: str, temp_k: float) -> dict[str, float]:
     return {
         "p": PropsSI("P", "T", temp_k, "Q", 0, fluid),
         "rho_l": PropsSI("D", "T", temp_k, "Q", 0, fluid),
@@ -527,8 +525,8 @@ class HEMCriticalPressureFinder:
     """
 
     def __init__(self):
-        self._features: List[List[float]] = []
-        self._pressure_ratios: List[float] = []
+        self._features: list[list[float]] = []
+        self._pressure_ratios: list[float] = []
         self._tree = None
         self._dirty = False
         self.calls = 0
@@ -536,10 +534,10 @@ class HEMCriticalPressureFinder:
         self.global_scans = 0
 
     @staticmethod
-    def _feature(p_in: float, h_in: float, s_in: float) -> List[float]:
+    def _feature(p_in: float, h_in: float, s_in: float) -> list[float]:
         return [math.log(max(p_in, 1.0)), h_in / 1e5, s_in / 1e3]
 
-    def nearest_ratio(self, p_in: float, h_in: float, s_in: float) -> Optional[float]:
+    def nearest_ratio(self, p_in: float, h_in: float, s_in: float) -> float | None:
         if not SCIPY_AVAILABLE or not self._features:
             return None
         if self._tree is None or self._dirty:
@@ -558,7 +556,7 @@ class HEMCriticalPressureFinder:
         self._dirty = True
 
 
-HEM_FINDERS: Dict[str, HEMCriticalPressureFinder] = {}
+HEM_FINDERS: dict[str, HEMCriticalPressureFinder] = {}
 
 
 def _hem_mass_flux(fluid: str, pressure_pa: float, enthalpy_in: float, entropy_in: float) -> float:
@@ -575,7 +573,7 @@ def _hem_mass_flux(fluid: str, pressure_pa: float, enthalpy_in: float, entropy_i
 
 
 def _hem_global_scan(fluid, enthalpy_in, entropy_in, low, high, sim):
-    candidates: List[Tuple[float, float]] = []
+    candidates: list[tuple[float, float]] = []
     n = max(sim.hem_global_scan_points, 8)
     for i in range(n + 1):
         p = low + (high - low) * i / n
@@ -715,7 +713,7 @@ def injector_model_flows(
     injector_inlet_pressure_pa: float,
     chamber_pressure_pa: float,
     sim: SimulationConfig,
-) -> Dict[str, float]:
+) -> dict[str, float]:
     if injector_inlet_pressure_pa <= chamber_pressure_pa:
         return {
             "spi": 0.0,
@@ -979,7 +977,7 @@ def solve_side_flow(
     chamber_pressure_pa: float,
     sim: SimulationConfig,
     model: str = "dyer",
-) -> Dict[str, float]:
+) -> dict[str, float]:
     """
     Solve one side self-consistently for the selected instantaneous model.
 
@@ -1095,7 +1093,7 @@ def size_initial_oxidizer_orifice(
     chamber_pressure_pa: float,
     target_ox_mdot: float,
     sim: SimulationConfig,
-) -> Tuple[float, Dict[str, float]]:
+) -> tuple[float, dict[str, float]]:
 
     def flow_at_diameter(diameter_in):
         ox.restrictions.orifice_diameter_in = diameter_in
@@ -1572,7 +1570,7 @@ def simulate(fuel, ox, sim):
         print("initial fuel Dyer flow. Total mdot is therefore an achieved output, not a second")
         print("independent sizing target, because only the oxidizer-side orifice is being changed.")
 
-    rows: List[Dict[str, float]] = []
+    rows: list[dict[str, float]] = []
     n_steps = int(math.ceil(sim.max_time_s / sim.dt_s))
     tail_mode = False
     current_pc_pa = design_pc_pa
@@ -2088,11 +2086,12 @@ def add_phase_markers(ax, end_time_s, end_label):
 # Run + save requested plots
 # -----------------------------------------------------------------------------
 def main():
-    import pandas as pd
     import matplotlib
+    import pandas as pd
     matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
     from pathlib import Path
+
+    import matplotlib.pyplot as plt
     OFratio = 5
 
     FUEL_SIDE = PropellantSideConfig(FUEL_TANK, FUEL_INJECTOR, FUEL_RESTRICTIONS)
